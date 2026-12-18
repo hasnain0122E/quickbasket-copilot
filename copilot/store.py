@@ -25,6 +25,24 @@ def normalize_order_id(text: str) -> str | None:
     return f"QB-{match.group(1)}"
 
 
+# R9: the allowed refund reasons.
+REASONS = ("damaged", "wrong_item", "missing", "expired", "not_working", "changed_mind")
+
+# R10: which categories each reason fits.
+ALL_CATEGORIES = ("fresh", "grocery", "household", "electronics")
+REASONS_BY_CATEGORY = {
+    "damaged": ALL_CATEGORIES,
+    "wrong_item": ALL_CATEGORIES,
+    "missing": ALL_CATEGORIES,
+    "expired": ("fresh", "grocery"),
+    "not_working": ("electronics",),
+    "changed_mind": ("grocery", "household"),
+}
+
+# R11: days allowed after the delivery day (day 0). Fresh 1 day, all others 7.
+DAY_LIMITS = {"fresh": 1}
+DEFAULT_DAY_LIMIT = 7
+
 # R6: a product search gives at most 5 results.
 MAX_PRODUCT_RESULTS = 5
 
@@ -38,6 +56,20 @@ def _product_summary(product: dict[str, Any]) -> dict[str, Any]:
         "price": product["price"],
         "in_stock": product["in_stock"],
     }
+
+
+def normalize_reason(reason: str) -> str | None:
+    """Turn "Wrong item" or "not-working" into "wrong_item" etc., or None (R9)."""
+    # R9: any capitals, and spaces or dashes instead of "_".
+    cleaned = re.sub(r"[\s-]+", "_", reason.strip().lower())
+    if cleaned in REASONS:
+        return cleaned
+    return None
+
+
+def _refused(message: str) -> dict[str, Any]:
+    """The answer for a refund check that fails: not eligible, amount 0 (R7 to R13)."""
+    return {"eligible": False, "amount": 0, "message": message}
 
 
 def mask_phone(phone: str) -> str:
@@ -123,3 +155,44 @@ class Store:
                 found.append(_product_summary(product))
         # R6: at most 5 results.
         return found[:MAX_PRODUCT_RESULTS]
+
+    def check_refund(self, order_id: str, sku: str, reason: str) -> dict[str, Any]:
+        """Check one item line against the refund rules R7 to R13.
+
+        The first rule that fails is reported, in the order R7, R8, R9, R10, R11, R13.
+        """
+        canonical = normalize_order_id(order_id)
+        order = self._orders.get(canonical) if canonical else None
+        if order is None:
+            return _refused("Order not found.")
+        # R7: only delivered orders can get a refund.
+        if order["status"] != "delivered":
+            return _refused(f"Order {canonical} is {order['status']}; only delivered orders can be refunded.")
+        # R8: the item must be in the order. SKUs are not case-sensitive.
+        wanted = sku.strip().upper()
+        line = next((i for i in order["items"] if i["sku"].upper() == wanted), None)
+        if line is None:
+            return _refused(f"Item {wanted} is not in order {canonical}.")
+        # R9: the reason must be an allowed one.
+        clean_reason = normalize_reason(reason)
+        if clean_reason is None:
+            return _refused(f"The reason {reason!r} is not allowed.")
+        # R10: the reason must fit the product category.
+        category = self._products[line["sku"]]["category"]
+        if category not in REASONS_BY_CATEGORY[clean_reason]:
+            return _refused(f"The reason {clean_reason} does not fit a {category} item.")
+        # R11: time limit, counted from the delivery day (day 0).
+        day = (self._today - date.fromisoformat(order["delivered_on"])).days
+        limit = DAY_LIMITS.get(category, DEFAULT_DAY_LIMIT)
+        if day > limit:
+            return _refused(f"Too late: {category} items can be refunded within {limit} day(s), this is day {day}.")
+        # R13: each item line can be refunded only once.
+        if self._is_refunded(canonical, line["sku"]):
+            return _refused(f"Item {line['sku']} in order {canonical} was already refunded.")
+        # R12: the amount is quantity x price of that line. The delivery fee is never refunded.
+        amount = line["qty"] * line["price"]
+        return {"eligible": True, "amount": amount, "message": f"Eligible for a refund of Rs {amount}."}
+
+    def _is_refunded(self, order_id: str, sku: str) -> bool:
+        """Tell whether this item line already has a refund (R13)."""
+        return any(r["order_id"] == order_id and r["sku"] == sku for r in self._refunds)
