@@ -59,18 +59,18 @@ def test_S7d_store_today_defaults_to_21_december(monkeypatch: pytest.MonkeyPatch
 
 
 def test_S4a_missing_key_stops_with_a_clear_message(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
-    monkeypatch.setenv("MODEL", "google_genai:gemini-3.1-flash-lite")
-    with pytest.raises(config.ConfigError, match="GOOGLE_API_KEY"):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setenv("MODEL", "groq:openai/gpt-oss-20b")
+    with pytest.raises(config.ConfigError, match="GROQ_API_KEY"):
         config.get_model()
 
 
 def test_S4b_missing_model_name_stops_with_a_clear_message(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("GOOGLE_API_KEY", "not-a-real-key")
+    monkeypatch.setenv("GROQ_API_KEY", "not-a-real-key")
     monkeypatch.delenv("MODEL", raising=False)
-    with pytest.raises(config.ConfigError, match="MODEL"):
+    with pytest.raises(config.ConfigError, match="MODEL is missing"):
         config.get_model()
 
 
@@ -78,16 +78,23 @@ def test_S4c_model_comes_from_settings_with_retries_and_rate_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Building the model object makes no network call.
-    monkeypatch.setenv("GOOGLE_API_KEY", "not-a-real-key")
-    monkeypatch.setenv("MODEL", "google_genai:gemini-3.1-flash-lite")
+    monkeypatch.setenv("GROQ_API_KEY", "not-a-real-key")
+    monkeypatch.setenv("MODEL", "groq:openai/gpt-oss-20b")
     monkeypatch.setenv("REQUESTS_PER_MINUTE", "6")
     model = config.get_model()
-    assert model.model == "gemini-3.1-flash-lite"
+    assert model.model_name == "openai/gpt-oss-20b"
     assert model.max_retries == config.MAX_RETRIES
     assert model.rate_limiter is not None
     assert model.rate_limiter.requests_per_second == pytest.approx(0.1)
-    # S4: we never set the temperature, so LangChain keeps Gemini 3's own default.
-    assert model.temperature is None
+
+
+def test_S4d_model_without_groq_prefix_stops_with_a_clear_message(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GROQ_API_KEY", "not-a-real-key")
+    monkeypatch.setenv("MODEL", "openai/gpt-oss-20b")  # "groq:" forgotten
+    with pytest.raises(config.ConfigError, match="groq:MODEL-NAME"):
+        config.get_model()
 
 
 def test_S6a_fake_model_returns_scripted_structured_output() -> None:

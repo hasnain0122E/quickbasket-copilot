@@ -3,6 +3,9 @@
 This is the only file that reads settings and the only file that creates a
 chat model. Every other file gets the model passed in, so tests can use the
 fake model from tests/fakes.py.
+
+This project runs on Groq: MODEL looks like "groq:MODEL-NAME" and the key is
+GROQ_API_KEY.
 """
 
 import os
@@ -18,6 +21,8 @@ from langchain_core.rate_limiters import InMemoryRateLimiter
 # in the environment win, so tests can control settings with monkeypatch.
 load_dotenv()
 
+PROVIDER = "groq"
+API_KEY_SETTING = "GROQ_API_KEY"
 DEFAULT_STORE_TODAY = "2026-12-21"
 DEFAULT_REQUESTS_PER_MINUTE = 6.0
 MAX_RETRIES = 3
@@ -61,23 +66,28 @@ def requests_per_minute() -> float:
 
 
 def get_model() -> BaseChatModel:
-    """Make the chat model named in MODEL (S4).
+    """Make the Groq chat model named in MODEL (S4).
 
     It retries a few times and uses a rate limiter that keeps to
-    REQUESTS_PER_MINUTE. The temperature is not set on purpose: Gemini 3
-    models should keep their default. Raises ConfigError with a clear message
-    when the key or the model name is missing.
+    REQUESTS_PER_MINUTE. The temperature is not set on purpose: the model
+    keeps its default. Raises ConfigError with a clear message when the key
+    or the model name is missing or wrong.
     """
-    api_key = _setting("GOOGLE_API_KEY")
+    api_key = _setting(API_KEY_SETTING)
     model_name = _setting("MODEL")
     if not api_key:
         raise ConfigError(
-            "GOOGLE_API_KEY is missing. Copy .env.example to .env and add your free key "
-            "from Google AI Studio."
+            f"{API_KEY_SETTING} is missing. Copy .env.example to .env and add your free key "
+            "from console.groq.com (API Keys)."
         )
     if not model_name:
         raise ConfigError(
-            "MODEL is missing. Set it in .env, like MODEL=google_genai:gemini-3.1-flash-lite."
+            "MODEL is missing. Set it in .env, like MODEL=groq:MODEL-NAME "
+            "(copy the exact name from console.groq.com)."
+        )
+    if not model_name.startswith(f"{PROVIDER}:") or model_name == f"{PROVIDER}:":
+        raise ConfigError(
+            f"MODEL must look like groq:MODEL-NAME, not {model_name!r}. Fix it in .env."
         )
 
     rate_limiter = InMemoryRateLimiter(
@@ -87,7 +97,7 @@ def get_model() -> BaseChatModel:
     )
     return init_chat_model(
         model_name,
-        google_api_key=api_key,
+        api_key=api_key,
         max_retries=MAX_RETRIES,
         rate_limiter=rate_limiter,
     )

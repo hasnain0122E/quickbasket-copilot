@@ -6,7 +6,7 @@ Staff use it in the terminal to answer customers, look up orders, check and issu
 The AI only talks and chooses tools; Python code does the real work and checks every rule.
 
 ## 2. Tech and folders
-- Python 3.13 with uv. LangChain 1.x (`create_agent`, tools, middleware), LangGraph checkpointer, Gemini through `langchain-google-genai`. Tests with pytest.
+- Python 3.13 with uv. LangChain 1.x (`create_agent`, tools, middleware), LangGraph checkpointer. The model is Groq through `langchain-groq`, named by `MODEL=groq:...` in `.env`, with the key in `GROQ_API_KEY`. Tests with pytest.
 - The technical rules are in TECH-REQUIREMENTS.md. The business rules are in CLIENT-BRIEF.md.
 - `copilot/`: all app code (config, store, safety, logs, agent, cli, triage). The package sits at the top of the repo, never inside `src/`.
 - `tests/`: pytest tests and `tests/fakes.py` (the fake chat model).
@@ -35,12 +35,13 @@ The AI only talks and chooses tools; Python code does the real work and checks e
 - Money rules are checked in plain Python in `copilot/store.py`, never only in a prompt.
 - Each rule in code has a comment with its rule number (for example `# R11`), so a rule can be traced from brief to test to code.
 - Dates are compared as `datetime.date` values, never as strings.
-- Settings (model name, key, date, rate limit) are read only in `copilot/config.py`.
+- Settings (model name, keys, date, rate limit) are read only in `copilot/config.py`.
 
 ## 6. LangChain rules
 - LangChain 1.x only: `create_agent` and middleware. Never `AgentExecutor`, `initialize_agent`, `LLMChain` or other legacy chains.
 - Check the official docs at docs.langchain.com/oss/python/langchain, not old tutorials or memory.
-- Do not set the temperature. Gemini 3 models keep their default.
+- Do not set the temperature. The model keeps its default.
+- Only `config.py` knows the provider is Groq. All other code works with any LangChain chat model.
 - Built-in middleware first (`PIIMiddleware`, `HumanInTheLoopMiddleware`, `ModelCallLimitMiddleware`, `ToolCallLimitMiddleware`); custom middleware only for logging and our own guardrails.
 - The middleware order is written in the plan and tested.
 - When changing a model reply, change only its text; never rebuild a message that holds tool calls.
