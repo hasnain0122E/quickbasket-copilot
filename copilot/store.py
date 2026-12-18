@@ -196,3 +196,28 @@ class Store:
     def _is_refunded(self, order_id: str, sku: str) -> bool:
         """Tell whether this item line already has a refund (R13)."""
         return any(r["order_id"] == order_id and r["sku"] == sku for r in self._refunds)
+
+    def issue_refund(self, order_id: str, sku: str, reason: str) -> dict[str, Any]:
+        """Pay a refund after checking every refund rule again (R14)."""
+        # R14: all refund rules (R7 to R13) are checked again; the AI is never trusted alone.
+        check = self.check_refund(order_id, sku, reason)
+        if not check["eligible"]:
+            # R14: a refused attempt records nothing and uses no number.
+            return {"ok": False, "error": check["message"]}
+        # The check passed, so these values are valid.
+        canonical = normalize_order_id(order_id)
+        clean_reason = normalize_reason(reason)
+        refund = {
+            # R14: numbers are RF-0001, RF-0002 and so on.
+            "refund_id": f"RF-{len(self._refunds) + 1:04d}",
+            "order_id": canonical,
+            "sku": sku.strip().upper(),
+            "reason": clean_reason,
+            "amount": check["amount"],
+        }
+        self._refunds.append(refund)
+        return {"ok": True, "refund_id": refund["refund_id"], "amount": refund["amount"]}
+
+    def list_refunds(self) -> list[dict[str, Any]]:
+        """Give a copy of the refunds paid by this store (R14)."""
+        return [dict(refund) for refund in self._refunds]
