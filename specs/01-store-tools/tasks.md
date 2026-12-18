@@ -4,8 +4,8 @@
 
 > Each task takes 30 minutes or less. Write tests before code. Tick [x] only when the check passes.
 
-- [ ] 1 (R1 to R18): Write all tests from the plan's test plan, with a `store` fixture using `Store(today="2026-12-21")` | Files: tests/test_store.py | Done when: `uv run pytest tests/test_store.py` collects 63 tests and all fail (code not written yet); setup tests still pass
-- [ ] 2 (R5): Build `mask_pii` with the EMAIL, CARD, CNIC and PHONE patterns | Files: copilot/safety.py | Done when: the R5 tests pass
+- [x] 1 (R1 to R18): Write all tests from the plan's test plan, with a `store` fixture using `Store(today="2026-12-21")` | Files: tests/test_store.py | Done when: `uv run pytest tests/test_store.py` collects 63 tests and all fail (code not written yet); setup tests still pass
+- [x] 2 (R5): Build `mask_pii` with the EMAIL, CARD, CNIC and PHONE patterns | Files: copilot/safety.py | Done when: the R5 tests pass
 - [ ] 3 (R1): Build `normalize_order_id` | Files: copilot/store.py | Done when: the R1 tests pass
 - [ ] 4 (R18, R2, R3, R4): Build `Store.__init__` (load data, empty lists, today) and `get_order` with `mask_phone`, masked note and item join | Files: copilot/store.py | Done when: the R2, R3, R4 and R18b tests pass
 - [ ] 5 (R6): Build `find_products` | Files: copilot/store.py | Done when: the R6 tests pass
