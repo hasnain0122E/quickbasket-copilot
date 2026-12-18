@@ -43,6 +43,20 @@ REASONS_BY_CATEGORY = {
 DAY_LIMITS = {"fresh": 1}
 DEFAULT_DAY_LIMIT = 7
 
+# R15: a ticket summary has 1 to 200 characters.
+SUMMARY_MAX = 200
+
+# R16: the allowed ticket categories and priorities.
+TICKET_CATEGORIES = (
+    "order_status",
+    "refund",
+    "delivery_problem",
+    "product_question",
+    "complaint",
+    "other",
+)
+TICKET_PRIORITIES = ("low", "normal", "high", "urgent")
+
 # R6: a product search gives at most 5 results.
 MAX_PRODUCT_RESULTS = 5
 
@@ -221,3 +235,41 @@ class Store:
     def list_refunds(self) -> list[dict[str, Any]]:
         """Give a copy of the refunds paid by this store (R14)."""
         return [dict(refund) for refund in self._refunds]
+
+    def create_ticket(
+        self, summary: str, category: str, priority: str, order_id: str | None = None
+    ) -> dict[str, Any]:
+        """Create a support ticket after checking R15 and R16."""
+        # R15: the summary has 1 to 200 characters (spaces around do not count).
+        clean_summary = summary.strip()
+        if not clean_summary:
+            return {"ok": False, "error": "The summary is empty."}
+        if len(clean_summary) > SUMMARY_MAX:
+            return {"ok": False, "error": f"The summary is longer than {SUMMARY_MAX} characters."}
+        # R16: any capitals and spaces around are accepted; stored in small letters.
+        clean_category = category.strip().lower()
+        if clean_category not in TICKET_CATEGORIES:
+            return {"ok": False, "error": f"The category {category!r} is not allowed."}
+        clean_priority = priority.strip().lower()
+        if clean_priority not in TICKET_PRIORITIES:
+            return {"ok": False, "error": f"The priority {priority!r} is not allowed."}
+        # R15: an order ID is optional, but if given the order must exist.
+        canonical = None
+        if order_id is not None:
+            canonical = normalize_order_id(order_id)
+            if canonical is None or canonical not in self._orders:
+                return {"ok": False, "error": f"Order {order_id!r} was not found."}
+        ticket = {
+            # R17: numbers are T-0001, T-0002 and so on; refused attempts never get here.
+            "ticket_id": f"T-{len(self._tickets) + 1:04d}",
+            "summary": clean_summary,
+            "category": clean_category,
+            "priority": clean_priority,
+            "order_id": canonical,
+        }
+        self._tickets.append(ticket)
+        return {"ok": True, "ticket_id": ticket["ticket_id"]}
+
+    def list_tickets(self) -> list[dict[str, Any]]:
+        """Give a copy of the tickets created in this store (R17, R18)."""
+        return [dict(ticket) for ticket in self._tickets]
