@@ -25,6 +25,21 @@ def normalize_order_id(text: str) -> str | None:
     return f"QB-{match.group(1)}"
 
 
+# R6: a product search gives at most 5 results.
+MAX_PRODUCT_RESULTS = 5
+
+
+def _product_summary(product: dict[str, Any]) -> dict[str, Any]:
+    """Keep only the fields a product search shows (R6)."""
+    return {
+        "sku": product["sku"],
+        "name": product["name"],
+        "category": product["category"],
+        "price": product["price"],
+        "in_stock": product["in_stock"],
+    }
+
+
 def mask_phone(phone: str) -> str:
     """Hide a phone number: first 4 digits, a dash, stars, last 2 digits (R3)."""
     # R3: 0300-1234567 shows as 0300-*****67.
@@ -94,3 +109,17 @@ class Store:
             "price": item["price"],
             "line_total": item["qty"] * item["price"],  # R2: quantity x price
         }
+
+    def find_products(self, query: str) -> list[dict[str, Any]]:
+        """Find up to 5 products whose name or SKU contains the text (R6)."""
+        text = query.strip().lower()
+        # R6: an empty search, or one with only spaces, finds nothing.
+        if not text:
+            return []
+        found: list[dict[str, Any]] = []
+        for product in self._products.values():
+            # R6: the match is on the name or the SKU, not case-sensitive.
+            if text in product["name"].lower() or text in product["sku"].lower():
+                found.append(_product_summary(product))
+        # R6: at most 5 results.
+        return found[:MAX_PRODUCT_RESULTS]

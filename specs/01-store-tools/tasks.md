@@ -8,7 +8,7 @@
 - [x] 2 (R5): Build `mask_pii` with the EMAIL, CARD, CNIC and PHONE patterns | Files: copilot/safety.py | Done when: the R5 tests pass
 - [x] 3 (R1): Build `normalize_order_id` | Files: copilot/store.py | Done when: the R1 tests pass
 - [x] 4 (R2, R3, R4, R18): Build `Store.__init__` (load data, empty lists, today) and `get_order` with `mask_phone`, masked note and item join | Files: copilot/store.py | Done when: the R2, R3 and R4 tests pass (R18b needs list_tickets and list_refunds, so it passes at Tasks 7 and 8)
-- [ ] 5 (R6): Build `find_products` | Files: copilot/store.py | Done when: the R6 tests pass
+- [x] 5 (R6): Build `find_products` | Files: copilot/store.py | Done when: the R6 tests pass
 - [ ] 6 (R7 to R13): Build `normalize_reason` and `check_refund` with the checks in the plan's order | Files: copilot/store.py | Done when: the R7 to R12 tests pass
 - [ ] 7 (R13, R14): Build `issue_refund` (re-check, number, record) and `list_refunds` | Files: copilot/store.py | Done when: the R13 and R14 tests pass
 - [ ] 8 (R15 to R18): Build `create_ticket` and `list_tickets` | Files: copilot/store.py | Done when: the R15 to R18 tests pass
