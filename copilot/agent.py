@@ -1,0 +1,268 @@
+"""The support agent: 5 tools, instructions, memory, approval and logging.
+
+No model is created here: the caller passes it in (R29).
+"""
+
+import json
+import threading
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from langchain.agents import create_agent
+from langchain.agents.middleware import AgentMiddleware, AgentState, HumanInTheLoopMiddleware
+from langchain.tools import tool
+from langchain.tools.tool_node import ToolCallRequest
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.tools import BaseTool
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.errors import GraphBubbleUp
+from langgraph.runtime import Runtime
+from langgraph.types import Command
+
+from copilot.logs import log_event, mask_text
+from copilot.store import Store
+
+# R24: the copilot has exactly these 5 tools.
+TOOL_NAMES = ["get_order", "find_products", "check_refund", "issue_refund", "create_ticket"]
+
+# L4: message text in the log is cut to this many characters.
+LOG_TEXT_MAX = 500
+
+# R28: the model gets this fixed text, never the raw error.
+TOOL_FAILED = "The tool failed. Apologise and offer a ticket."
+
+_POLICIES = Path(__file__).resolve().parent.parent / "data" / "policies.md"
+
+
+def _as_json(value: Any) -> str:
+    """Give a tool result to the model as JSON text."""
+    return json.dumps(value, ensure_ascii=False)
+
+
+def _make_tools(store: Store) -> list[BaseTool]:
+    """Make the 5 tools for one store, so agents never share data (R24)."""
+
+    @tool(parse_docstring=True)
+    def get_order(order_id: str) -> str:
+        """Look up one order: status, dates, items, total, masked phone and delivery note.
+
+        Use it for every question about an order. Never guess order facts.
+
+        Args:
+            order_id: The order ID as the customer typed it, for example qb1005.
+        """
+        order = store.get_order(order_id)  # R1 to R4
+        return _as_json(order if order is not None else {"result": "not found"})  # R2
+
+    @tool(parse_docstring=True)
+    def find_products(query: str) -> str:
+        """Search products by part of the name or SKU, with price and stock.
+
+        Use it for questions about what is sold, prices or stock.
+
+        Args:
+            query: Part of a product name or SKU, for example milk.
+        """
+        return _as_json(store.find_products(query))  # R6
+
+    @tool(parse_docstring=True)
+    def check_refund(order_id: str, sku: str, reason: str) -> str:
+        """Check whether one item of an order can be refunded, and how much.
+
+        Always use it before promising or paying a refund.
+
+        Args:
+            order_id: The order ID, for example QB-1001.
+            sku: The SKU of the item in that order, for example F-102.
+            reason: damaged, wrong_item, missing, expired, not_working or changed_mind.
+        """
+        return _as_json(store.check_refund(order_id, sku, reason))  # R7 to R13
+
+    @tool(parse_docstring=True)
+    def issue_refund(order_id: str, sku: str, reason: str) -> str:
+        """Pay a refund for one item line. A member of staff must approve it first.
+
+        Use it only after check_refund says the item is eligible.
+
+        Args:
+            order_id: The order ID, for example QB-1001.
+            sku: The SKU of the item in that order, for example F-102.
+            reason: damaged, wrong_item, missing, expired, not_working or changed_mind.
+        """
+        return _as_json(store.issue_refund(order_id, sku, reason))  # R14
+
+    @tool(parse_docstring=True)
+    def create_ticket(
+        summary: str, category: str, priority: str, order_id: str | None = None
+    ) -> str:
+        """Create a ticket for our staff when the problem cannot be solved in this chat.
+
+        Args:
+            summary: What the problem is, 1 to 200 characters.
+            category: order_status, refund, delivery_problem, product_question, complaint or other.
+            priority: low, normal, high or urgent.
+            order_id: The order ID, only when the ticket is about an order.
+        """
+        # R15: the order ID is optional, so an empty one means none.
+        wanted = order_id if order_id and order_id.strip() else None
+        return _as_json(store.create_ticket(summary, category, priority, wanted))  # R15 to R17
+
+    return [get_order, find_products, check_refund, issue_refund, create_ticket]
+
+
+def _system_prompt(today: str) -> str:
+    """The instructions: the store policies and how to behave (R25)."""
+    policies = _POLICIES.read_text(encoding="utf-8").strip()  # R25: policies
+    return f"""You are the customer support assistant of QuickBasket. Today is {today}.
+
+How to behave:
+- Use tools for every order fact and never invent one.
+- Check a refund with check_refund before promising it.
+- Reply in the customer's language: English, Urdu or Roman Urdu. Go by their latest
+  message. Roman Urdu is Urdu in English letters, like "Mera parcel kab aayega?", and
+  must be answered in Roman Urdu, not in English. A Roman Urdu reply uses English letters
+  only, never Urdu script.
+- Never promise or guess when an order will arrive, not even "soon". Give its status.
+  Do not mention delivery hours unless the customer asks about delivery hours.
+- Talk only about QuickBasket.
+- When you cannot solve a problem, create a ticket for our staff.
+- Spoiled, sour or gone bad means the reason is expired. Leaking, broken or crushed
+  packaging means the reason is damaged.
+- After staff reject a refund, your reply must say clearly and politely that the refund
+  was not approved, and
+  do not try it again. Never say it is pending, approved or going to be paid.
+- Never say a ticket was created unless create_ticket gave you its number.
+- If a tool fails, apologise and offer to create a ticket.
+
+Store policies:
+{policies}
+"""
+
+
+class AuditLogMiddleware(AgentMiddleware):
+    """Write the log and catch broken tools (L1 to L6, R28)."""
+
+    def __init__(self, log_path: str) -> None:
+        super().__init__()
+        self._log_path = log_path
+        # One lock per agent, because tools can run at the same time.
+        self._log_lock = threading.Lock()
+        self._write_lock = threading.Lock()
+
+    def _log(self, event: str, thread_id: str | None, level: str = "INFO", **fields: Any) -> None:
+        """Write one log line for a chat (L2)."""
+        with self._log_lock:
+            log_event(self._log_path, event, level, thread_id=thread_id, **fields)
+
+    def before_agent(self, state: AgentState, runtime: Runtime) -> None:
+        """Log the customer message that arrived (L3 message_in)."""
+        message = next(m for m in reversed(state["messages"]) if isinstance(m, HumanMessage))
+        # L4: mask first, then cut, so a cut never leaves half a phone number.
+        self._log(
+            "message_in",
+            runtime.execution_info.thread_id,
+            text=mask_text(message.text)[:LOG_TEXT_MAX],
+            chars=len(message.text),
+        )
+
+    def after_agent(self, state: AgentState, runtime: Runtime) -> None:
+        """Log the reply (L3 message_out). It does not run while staff are deciding."""
+        reply = state["messages"][-1]
+        if isinstance(reply, AIMessage):
+            self._log(
+                "message_out",
+                runtime.execution_info.thread_id,
+                text=mask_text(reply.text)[:LOG_TEXT_MAX],  # L4
+            )
+
+    def after_model(self, state: AgentState, runtime: Runtime) -> None:
+        """Log refunds that staff have just rejected (L6)."""
+        # The approval step runs first and adds one error result per rejection at the end.
+        rejected: list[ToolMessage] = []
+        for message in reversed(state["messages"]):
+            if not isinstance(message, ToolMessage):
+                break
+            if message.name == "issue_refund" and message.status == "error":
+                rejected.append(message)
+        for message in reversed(rejected):
+            self._log(
+                "approval",
+                runtime.execution_info.thread_id,
+                tool="issue_refund",
+                decision="reject",  # L6
+                reason=message.text.partition("with reason: ")[2],  # L6
+            )
+
+    def wrap_tool_call(
+        self,
+        request: ToolCallRequest,
+        handler: Callable[[ToolCallRequest], ToolMessage | Command],
+    ) -> ToolMessage | Command:
+        """Run one tool, log it (L5) and never let it crash the chat (R28)."""
+        name = request.tool_call["name"]
+        thread_id = request.runtime.config["configurable"].get("thread_id")
+        if name == "issue_refund":
+            # G8, L6: this tool is only reached after staff approve it.
+            self._log("approval", thread_id, tool=name, decision="approve", reason="")
+        start = time.perf_counter()
+        error: Exception | None = None
+        try:
+            if name in ("issue_refund", "create_ticket"):
+                with self._write_lock:  # R14, R17: two calls never get the same number
+                    result = handler(request)
+            else:
+                result = handler(request)
+        except GraphBubbleUp:
+            raise  # LangGraph uses this to pause a run; it is not a broken tool.
+        except Exception as caught:  # R28: any broken tool
+            error = caught
+            result = ToolMessage(
+                content=TOOL_FAILED,
+                name=name,
+                tool_call_id=request.tool_call["id"],
+                status="error",
+            )
+        ok = not (isinstance(result, ToolMessage) and result.status == "error")
+        self._log(
+            "tool_call",
+            thread_id,
+            tool=name,
+            args=request.tool_call["args"],
+            ok=ok,  # L5: a refusal from the store is ok; only a broken call is not
+            ms=round((time.perf_counter() - start) * 1000),
+        )
+        if error is not None:
+            self._log(
+                "error",
+                thread_id,
+                level="ERROR",
+                where=name,
+                error=f"{type(error).__name__}: {error}",
+            )
+        return result
+
+
+def build_agent(
+    model: BaseChatModel,
+    store: Store,
+    checkpointer: BaseCheckpointSaver | None = None,
+    log_path: str = "logs/copilot.jsonl",
+) -> Any:
+    """Make the support agent with its 5 tools, instructions, approval and log."""
+    approval = HumanInTheLoopMiddleware(
+        # G8: only refunds wait for staff, who approve or reject.
+        interrupt_on={"issue_refund": {"allowed_decisions": ["approve", "reject"]}}
+    )
+    return create_agent(
+        model,
+        tools=_make_tools(store),
+        system_prompt=_system_prompt(store.today),
+        # Order matters: the logger's after_model runs after the approval step (L6).
+        middleware=[AuditLogMiddleware(log_path), approval],
+        # R26: the chat is remembered under its thread_id; other chats see nothing.
+        checkpointer=checkpointer if checkpointer is not None else InMemorySaver(),
+    )
