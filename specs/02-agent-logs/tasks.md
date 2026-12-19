@@ -13,7 +13,7 @@ Tests (red). New modules are imported inside the tests or their helpers, so the 
 
 Code (green).
 
-- [ ] 5 (L1, L2, L4, L7): Build `log_event` and `summarize_logs` | Files: copilot/logs.py | Done when: L1b, L3d, L4b and L7a to L7c pass
+- [x] 5 (L1, L2, L4, L7): Build `log_event` and `summarize_logs` | Files: copilot/logs.py | Done when: L1b, L3d, L4b and L7a to L7c pass
 - [ ] 6 (L4, R25): Add `secret_values()` and the store's read-only `today`, and use the first in `log_event` | Files: copilot/config.py, copilot/store.py, copilot/logs.py | Done when: tests from features 00 and 01 and task 5 still pass
 - [ ] 7 (R24, R25, R26): Build `TOOL_NAMES`, the 5 tools, the system prompt and `build_agent` with memory | Files: copilot/agent.py | Done when: R24a to R24e, R24h, R24i, R25a, R25b, R26a and R26b pass
 - [ ] 8 (G8, R24): Add the built-in approval step for `issue_refund` | Files: copilot/agent.py | Done when: R24f, R24g and G8a to G8c pass
