@@ -28,14 +28,22 @@ def _new_chat_id() -> str:
     return "".join(secrets.choice(string.ascii_lowercase) for _ in range(16))
 
 
-def _ask_decision(action: dict[str, Any], input_fn: Ask, output_fn: Show) -> dict[str, str]:
+def _ask_decision(
+    action: dict[str, Any], store: Store, input_fn: Ask, output_fn: Show
+) -> dict[str, str]:
     """Show one waiting refund and ask staff to approve or reject it (G8)."""
     args = action["args"]
+    # G8: the amount comes from the store's own check, never from the AI.
+    check = store.check_refund(
+        args.get("order_id", ""), args.get("sku", ""), args.get("reason", "")
+    )
     output_fn("Approval needed: refund")
     output_fn(
         f"  Order: {args.get('order_id', '?')}   Item: {args.get('sku', '?')}"
-        f"   Reason: {args.get('reason', '?')}"
+        f"   Reason: {args.get('reason', '?')}   Amount: Rs {check['amount']:,}"
     )
+    if not check["eligible"]:
+        output_fn(f"  The store will refuse this: {check['message']}")  # G8, G10
     answer = ""
     while answer not in ("approve", "reject"):  # G8: ask again for anything else
         answer = input_fn("Approve or reject? ").strip().lower()
@@ -47,11 +55,12 @@ def _ask_decision(action: dict[str, Any], input_fn: Ask, output_fn: Show) -> dic
     return {"type": "reject", "message": reason}
 
 
-def _answer(agent: Any, line: str, thread_id: str, input_fn: Ask, output_fn: Show) -> None:
+def _answer(
+    agent: Any, store: Store, line: str, thread_id: str, input_fn: Ask, output_fn: Show
+) -> None:
     """Answer one message: show the tools used, then the finished reply (R27)."""
     config = {"configurable": {"thread_id": thread_id}}
     payload: Any = {"messages": [{"role": "user", "content": line}]}
-    reply = ""
     while payload is not None:
         actions: list[dict[str, Any]] = []
         for chunk in agent.stream(payload, config, stream_mode="updates"):
@@ -65,19 +74,21 @@ def _answer(agent: Any, line: str, thread_id: str, input_fn: Ask, output_fn: Sho
                     # R27: show each tool; a refund is shown only once it is approved.
                     if call["name"] != "issue_refund":
                         output_fn(f"Using {call['name']}...")
-                if not message.tool_calls:
-                    reply = message.text
         payload = None
         if actions:
-            decisions = [_ask_decision(action, input_fn, output_fn) for action in actions]
+            decisions = [
+                _ask_decision(action, store, input_fn, output_fn) for action in actions
+            ]
             for decision in decisions:
                 if decision["type"] == "approve":
                     output_fn("Using issue_refund...")  # R27
             payload = Command(resume={"decisions": decisions})
+    # G3, G6, G9: read the finished chat, so block and limit replies show and a leak never does.
+    reply = agent.get_state(config).values["messages"][-1].text
     output_fn(f"Copilot: {reply}")  # R27: the reply appears once, when it is complete
 
 
-def _chat(agent: Any, input_fn: Ask, output_fn: Show, log_path: str) -> None:
+def _chat(agent: Any, store: Store, input_fn: Ask, output_fn: Show, log_path: str) -> None:
     """Read messages until "exit" (R27)."""
     thread_id = _new_chat_id()
     output_fn('Type a message. "new" starts a new chat, "exit" ends.')
@@ -93,7 +104,7 @@ def _chat(agent: Any, input_fn: Ask, output_fn: Show, log_path: str) -> None:
                 thread_id = _new_chat_id()
                 output_fn("Started a new chat.")
                 continue
-            _answer(agent, line, thread_id, input_fn, output_fn)
+            _answer(agent, store, line, thread_id, input_fn, output_fn)
         except (EOFError, KeyboardInterrupt):
             return
         except Exception as error:  # R28: the chat never crashes
@@ -158,7 +169,7 @@ def main(
         output_fn(f"Setup problem: {error}")  # R29: a clear message, without the key
         return 1
     agent = build_agent(chat_model, chat_store, log_path=log_path)
-    _chat(agent, input_fn, output_fn, log_path)
+    _chat(agent, chat_store, input_fn, output_fn, log_path)
     return 0
 
 
