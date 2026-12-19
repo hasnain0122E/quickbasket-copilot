@@ -6,10 +6,10 @@
 
 Tests (red). New modules are imported inside the tests or their helpers, so the tests are collected and then fail.
 
-- [ ] 1 (L1, L3, L4, L7, L8): Write the tests that need no agent: L1b, L3d, L4b, L7a to L7c, L8a to L8c | Files: tests/test_logs.py | Done when: `uv run pytest tests/test_logs.py` collects 9 tests and all fail
-- [ ] 2 (L1 to L6): Write the log tests that run the agent: L1a, L2a, L2b, L3a to L3c, L4a, L4c to L4g, L5a, L5b, L6a, L6b and masked-before-cut | Files: tests/test_logs.py | Done when: the file collects 26 tests and all fail
-- [ ] 3 (R24, R25, G8): Write the tool, prompt and approval tests: R24a to R24i, G8a to G8c, R25a, R25b | Files: tests/test_agent.py | Done when: `uv run pytest tests/test_agent.py` collects 14 tests and all fail
-- [ ] 4 (R26 to R29): Write R26a to R29b and the 3 edge tests in this file | Files: tests/test_agent.py | Done when: the file collects 26 tests; all fail except R29a (the model setup already exists); older tests still pass
+- [x] 1 (L1, L3, L4, L7, L8): Write the tests that need no agent: L1b, L3d, L4b, L7a to L7c, L8a to L8c | Files: tests/test_logs.py | Done when: `uv run pytest tests/test_logs.py` collects 9 tests and all fail
+- [x] 2 (L1 to L6): Write the log tests that run the agent: L1a, L2a, L2b, L3a to L3c, L4a, L4c to L4g, L5a, L5b, L6a, L6b and masked-before-cut | Files: tests/test_logs.py | Done when: the file collects 26 tests and all fail
+- [x] 3 (R24, R25, G8): Write the tool, prompt and approval tests: R24a to R24i, G8a to G8c, R25a, R25b | Files: tests/test_agent.py | Done when: `uv run pytest tests/test_agent.py` collects 14 tests and all fail
+- [x] 4 (R26 to R29): Write R26a to R29b and the 3 edge tests in this file | Files: tests/test_agent.py | Done when: the file collects 28 tests; 26 fail, R29a passes (the model setup already exists) and R25c is skipped; older tests still pass
 
 Code (green).
 
@@ -20,6 +20,6 @@ Code (green).
 - [ ] 9 (L1 to L5): Add `AuditLogMiddleware` with `message_in`, `message_out` and `tool_call` | Files: copilot/agent.py | Done when: L1a, L2a, L2b, L3a, L3b, L4a, L4c to L4f, L5a, L5b and masked-before-cut pass
 - [ ] 10 (R28, L3, L4, L6): Catch broken tools, log `error` and `approval`, add the lock | Files: copilot/agent.py | Done when: R28a, R28b, L3c, L4g, L6a and L6b pass
 - [ ] 11 (R27, R29, G8): Build the `chat` command with tool lines, approval questions, `new`, `exit` and error messages | Files: copilot/cli.py | Done when: R27a to R27c, R29b and the 3 edge tests in test_agent.py pass
-- [ ] 12 (L8): Build `logs` and `logs --last N` | Files: copilot/cli.py | Done when: L8a to L8c pass and all 52 new tests are green
+- [ ] 12 (L8): Build `logs` and `logs --last N` | Files: copilot/cli.py | Done when: L8a to L8c pass and all new tests are green (R25c skipped)
 - [ ] 13 (R25c): Chat by hand with the real model: "Where is my order qb1005?", "Mera order QB-1005 kahan hai?", "The milk in QB-1001 was spoiled", then reject the refund and run `logs` | Files: none | Done when: the replies follow R25c, no arrival time is invented, and the summary shows 1 rejected refund
 - [ ] Last: run `uv run pytest`, set the spec status to Done | Done when: all tests are green

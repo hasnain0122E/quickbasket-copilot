@@ -47,7 +47,7 @@ The chat itself (messages) lives in the checkpointer under `thread_id`. A new ch
 | `issue_refund(order_id, sku, reason)` | text | refund number and amount, or the error | R24, R14, G8 |
 | `create_ticket(summary, category, priority, order_id=None)` | text | ticket number, or the error | R24 |
 | `secret_values()` (config) | none | the set secrets, to be removed from logs | L4 |
-| `main(argv=None, ...)` (cli) | command words; the tests also pass the input, output and log path | exit code | R27, R29, L8 |
+| `main(argv=None, *, model=None, store=None, input_fn=input, output_fn=print, log_path="logs/copilot.jsonl")` (cli) | command words; the model is made with `get_model()` and the store is new when not passed | exit code | R27, R29, L8 |
 
 **System prompt** (built in `build_agent`, never printed or logged): the full text of `data/policies.md`; today's date from the store; the R25 rules; "spoiled, sour or gone bad is expired, leaking, broken or crushed packaging is damaged"; "after a rejected refund, tell the customer politely and do not try again"; "if a tool fails, apologise and offer a ticket".
 
@@ -88,7 +88,7 @@ Started a new chat.
 You: exit
 ```
 
-- A blank line is ignored. An answer other than approve or reject, or a reject without a reason, is asked again.
+- A blank line is ignored. An answer other than approve or reject is asked again. A reject without a reason asks for the reason again.
 - `Using issue_refund...` appears only after staff approve.
 - A missing setting prints the message from config and ends. A model failure prints an apology, logs `error` (`where` = "model") and waits for the next message.
 - `logs` prints the 8 counts. `logs --last 20` prints one readable line per event: time, level, event, then the details.
@@ -112,7 +112,7 @@ All agent tests use `FakeChatModel`, `Store(today="2026-12-21")` and a log in `t
 | test_G8c_reject_pays_nothing | G8c | tests/test_agent.py |
 | test_R25a_prompt_contains_policies | R25a | tests/test_agent.py |
 | test_R25b_prompt_contains_behaviour_rules | R25b | tests/test_agent.py |
-| test_R26a_same_chat_remembers | R26a | tests/test_agent.py |
+| test_R26a_same_chat_remembers_the_order | R26a | tests/test_agent.py |
 | test_R26b_new_chat_shares_nothing | R26b | tests/test_agent.py |
 | test_R27a_tool_name_shown_before_reply | R27a | tests/test_agent.py |
 | test_R27b_reply_printed_once | R27b | tests/test_agent.py |
@@ -151,9 +151,11 @@ All agent tests use `FakeChatModel`, `Store(today="2026-12-21")` and a log in `t
 | test_edge_bad_approval_answer_asks_again | spec section 7 | tests/test_agent.py |
 | test_edge_masked_before_cut | spec section 5 | tests/test_logs.py |
 
-- **R25c** needs the real AI, so it is checked by hand (task 13), not by pytest.
+- **R25c** needs the real AI, so it is checked by hand (task 13). pytest lists it as skipped.
+- **R29b** runs twice (missing model, missing key).
 - **R29a and R29b** are about settings, so they use made-up settings instead of the fake model. Making a model does not call it.
-- **L2a** fixes the clock in the test, because log times are the real time.
+- **L2a** fixes the clock in the test, so `logs.py` must take the time from `datetime.now()`, imported as `from datetime import datetime`.
+- **R25b** looks for these phrases in the prompt: never invent, before promising, customer's language, Roman Urdu, only about QuickBasket, create a ticket.
 
 ## 7. Risks
 - The real AI may pick the wrong tool or reason. Tests cannot see this; the hand check and the Feature 3 evals will.
