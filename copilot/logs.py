@@ -5,6 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from copilot.config import secret_values
 from copilot.safety import mask_pii
 
 # L7: the summary has exactly these 8 counts.
@@ -20,10 +21,17 @@ SUMMARY_KEYS = (
 )
 
 
+def mask_text(text: str) -> str:
+    """Remove the API key and personal data from a text (L4)."""
+    for secret in secret_values():
+        text = text.replace(secret, "[KEY]")  # L4: the API key is never logged
+    return mask_pii(text)  # L4: R5 labels
+
+
 def _masked(value: Any) -> Any:
     """Hide personal data in every text, also inside dicts and lists (L4)."""
     if isinstance(value, str):
-        return mask_pii(value)  # L4: R5 labels
+        return mask_text(value)  # L4
     if isinstance(value, dict):
         return {key: _masked(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
@@ -31,7 +39,7 @@ def _masked(value: Any) -> Any:
     if value is None or isinstance(value, (bool, int, float)):
         return value
     # L4: anything else (an error, for example) is written as text, so mask that text.
-    return mask_pii(str(value))
+    return mask_text(str(value))
 
 
 def log_event(path: str, event: str, level: str = "INFO", **fields: Any) -> dict[str, Any]:
@@ -57,7 +65,7 @@ def log_event(path: str, event: str, level: str = "INFO", **fields: Any) -> dict
     return line
 
 
-def _read_lines(path: str) -> list[dict[str, Any]]:
+def read_events(path: str) -> list[dict[str, Any]]:
     """Read the events of a log. A missing file has none."""
     log_file = Path(path)
     if not log_file.is_file():
@@ -76,7 +84,7 @@ def _read_lines(path: str) -> list[dict[str, Any]]:
 def summarize_logs(path: str) -> dict[str, int]:
     """Count what happened in a log. A missing file gives all zeros (L7)."""
     summary = dict.fromkeys(SUMMARY_KEYS, 0)
-    for item in _read_lines(path):
+    for item in read_events(path):
         event = item.get("event")
         if event == "message_in":
             summary["messages_in"] += 1  # L7

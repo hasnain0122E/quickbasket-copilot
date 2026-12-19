@@ -49,6 +49,12 @@ def store_today() -> str:
     return value
 
 
+def secret_values() -> list[str]:
+    """Return the secret settings that are set, so the logs can remove them (L4)."""
+    key = _setting(API_KEY_SETTING)  # L4: the API key is never logged
+    return [key] if key else []
+
+
 def requests_per_minute() -> float:
     """Return REQUESTS_PER_MINUTE as a positive number (default 6)."""
     value = _setting("REQUESTS_PER_MINUTE")

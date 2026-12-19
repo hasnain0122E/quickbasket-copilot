@@ -122,6 +122,11 @@ class Store:
         self._refunds: list[dict[str, Any]] = []
         self._tickets: list[dict[str, Any]] = []
 
+    @property
+    def today(self) -> str:
+        """The store's today, like "2026-12-21" (read only)."""
+        return self._today.isoformat()  # R11: refunds and the instructions share this date
+
     def get_order(self, order_id: str) -> dict[str, Any] | None:
         """Look up an order by an ID in any form. Gives None when not found (R1, R2)."""
         # R1: any way of typing the ID is accepted.
