@@ -10,7 +10,7 @@
 - [ ] 1 (packages): add the web packages | Files: pyproject.toml, uv.lock | Done when: `uv add fastapi uvicorn` and `uv add --dev httpx` were used (not pip), `uv run python -c "import fastapi, uvicorn, httpx"` prints nothing, and `uv run pytest` shows the baseline, all green
 
 ### Spec first
-- [ ] 2 (B11): change the spec as listed in plan section 0 (`/approvals` becomes `/pending`) | Files: specs/05-backend/spec.md | Done when: a search for "approvals" in the spec and the plan finds nothing, B11, B16, B8b, B11a to B11d, section 5 and section 7 say `/pending`, the change log has v2, and you have read the spec again
+- [ ] 2 (B11): change the spec as listed in plan section 0 (the old list name becomes `/pending`) | Files: specs/05-backend/spec.md | Done when: a search for "approvals" in the spec and the plan finds nothing, B11, B16, B8b, B11a to B11d, section 5 and section 7 say `/pending`, the change log has v2, and you have read the spec again
 
 ### Tests first (all red until the code tasks)
 - [ ] 3 (B1, B2): helpers in `tests/test_api.py` (make the app with `FakeChatModel`, `Store()`, `tmp_path` log, monkeypatched STAFF_TOKEN; a client; a `say` and a `decide` helper; imports of `copilot.api` inside the helper) and the tests for sending a message and the turn result | Files: tests/test_api.py | Done when: the 4 B1 and 3 B2 tests are red with "no module copilot.api" and nothing else fails

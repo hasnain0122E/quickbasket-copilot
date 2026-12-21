@@ -9,7 +9,7 @@ One decision made after the spec was written changes its text, so the spec gets 
 
 | # | Change | Where in the spec |
 |---|---|---|
-| 1 | The list of refunds waiting for staff is `GET /pending`, not `GET /approvals` (decided by the lead). Only the name changes; the rule, the 7 keys, the order (oldest first) and the token requirement stay. | B11, B16 (list of staff endpoints), B8b, B11a to B11d, section 5, section 7 (row "Which extra endpoints") |
+| 1 | The list of refunds waiting for staff is `GET /pending` (the first draft called it by an older name; decided by the lead). Only the name changes; the rule, the 7 keys, the order (oldest first) and the token requirement stay. | B11, B16 (list of staff endpoints), B8b, B11a to B11d, section 5, section 7 (row "Which extra endpoints") |
 
 Not changed: B17f (a minimum token length) is **not** added, because it was not approved. See the risks (section 7).
 
