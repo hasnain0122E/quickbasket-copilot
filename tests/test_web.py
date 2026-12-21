@@ -125,10 +125,13 @@ def test_F9a_script_never_builds_html_from_text() -> None:
 
 
 def test_F10a_script_has_no_blocked_branch() -> None:
+    # The refusal reply is a normal reply: the script never looks for the refusal text
+    # or for a guardrail result. ("Blocked messages" is only the name of a log count, F21.)
     page = script_text().lower()
 
-    assert "blocked" not in page
     assert "guardrail" not in page
+    assert "can't help with that" not in page
+    assert "refusal" not in page
 
 
 def test_F11a_examples_exist_and_only_fill_the_box() -> None:
