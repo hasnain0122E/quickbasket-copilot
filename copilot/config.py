@@ -23,6 +23,7 @@ load_dotenv()
 
 PROVIDER = "groq"
 API_KEY_SETTING = "GROQ_API_KEY"
+STAFF_TOKEN_SETTING = "STAFF_TOKEN"
 DEFAULT_STORE_TODAY = "2026-12-21"
 DEFAULT_REQUESTS_PER_MINUTE = 6.0
 MAX_RETRIES = 3
@@ -51,8 +52,14 @@ def store_today() -> str:
 
 def secret_values() -> list[str]:
     """Return the secret settings that are set, so the logs can remove them (L4)."""
-    key = _setting(API_KEY_SETTING)  # L4: the API key is never logged
-    return [key] if key else []
+    secrets_set = [_setting(API_KEY_SETTING), _setting(STAFF_TOKEN_SETTING)]
+    # L4, B18: the API key and the staff token are never logged
+    return [value for value in secrets_set if value]
+
+
+def staff_token() -> str:
+    """Return the STAFF_TOKEN setting, or "" when it is not set (B16, B17)."""
+    return _setting(STAFF_TOKEN_SETTING)
 
 
 def requests_per_minute() -> float:
