@@ -5,13 +5,14 @@
 > A plan says HOW. Do not add new rules here. If a rule is missing, add it to the spec first.
 
 ## 0. Spec changes needed first (task 1)
-This plan follows the design you gave, and three parts of the spec (v1) disagree with it. Task 1 changes the spec before any test is written (AGENTS.md section 4).
+Spec v2 is written (task 1 content). The decisions below are in the spec; this plan follows them.
 
-| # | Spec v1 says | Design says | Spec change |
-|---|---|---|---|
-| 1 | R20-f, R20-h and two rows of section 7: the ID in the message always wins, and an AI ID that is not in the message becomes none | The AI's ID is fixed with `normalize_order_id`. Only when that gives nothing is the message searched (this is the wording of R20 in the brief) | R20-f: the AI says "QB-1099", the message has "QB-1005": the result is QB-1099. R20-h: the AI says "QB-1005", the message has no ID: the result is QB-1005. Update the two decisions in section 7 to match |
-| 2 | Section 5 and 7: "tries once more" when the AI's answer is not valid | `triage_message` calls `with_structured_output` exactly once (TECH-REQUIREMENTS section 4) | Remove the retry. An invalid answer goes straight to the fallback in section 5 (needs_human true) |
-| 3 | Section 3 "Before the AI": the input check and hiding of personal data come before triage | `triage_message(text, model)` returns only a `TicketTriage`, so it cannot return the refusal reply | Say the input check and its log line belong to the `triage` command (R19 command), and hiding personal data belongs to `triage_message`. B-a to B-c are tested through the command, B-d through `triage_message` |
+| # | Decision | In the spec |
+|---|---|---|
+| 1 | **The ID in the message wins** (decided). The AI's ID is only a hint; an ID only in the AI's answer becomes none | R20, R20-f (QB-1005), R20-g, R20-h (none), section 7 |
+| 2 | No retry: `triage_message` calls `with_structured_output` exactly once (TECH-REQUIREMENTS section 4); an invalid answer goes straight to the fallback | "The fallback", R19-b, R19-c, section 5 and 7 |
+| 3 | The input check and its log line belong to the `triage` command; hiding personal data belongs to `triage_message`. B-a to B-c are tested through the command, B-d through `triage_message` | "Before the AI", section 7 |
+| 4 | The command prints exactly six `name: value` lines | "The command output", C-a, C-b, section 7 |
 
 ## 1. Approach
 `copilot/triage.py` is new. It holds the `TicketTriage` model (Pydantic, six fields, `Literal` types, `order_id` default `None`), the word lists, `apply_priority_rules` and `triage_message`. `triage_message` hides personal data (G7), calls `model.with_structured_output(TicketTriage)` once, checks the answer with `TicketTriage.model_validate` (so a dict or an object are both fine, and a bad value fails), then calls `apply_priority_rules`. If the answer is not valid it uses a fixed fallback. The rules are plain Python and return a new object with `model_copy`. No model is created in `triage.py`.
@@ -53,7 +54,7 @@ Word lists are constants in `triage.py` and are copied exactly from CLIENT-BRIEF
 | `TicketTriage` (class) | the six fields | a checked object: `category`, `priority`, `language` are `Literal` types, `order_id: str or None = None`, `summary: str`, `needs_human: bool` | R19 |
 | `_word_pattern(words)` | a list of words | a compiled case-insensitive regex with word boundaries on both sides; a space inside a phrase matches any run of spaces | R21, R22 |
 | `_find_order_id(text)` | the message | the first `QB-1234`-like part found (QB, optional space or hyphen, 4 digits, with or without `#`), passed through `normalize_order_id`, or `None` | R20 |
-| `_choose_order_id(ai_value, text)` | the AI's ID or none, and the message | `normalize_order_id(ai_value)` if that gives an ID; otherwise `_find_order_id(text)`; otherwise `None` | R20 |
+| `_choose_order_id(ai_value, text)` | the AI's ID or none, and the message | `_find_order_id(text)` (the message wins); `None` when the message has no ID. `ai_value` is never trusted on its own | R20 |
 | `_raise_priority(priority, at_least)` | two priorities | the higher of the two | R21, R22 |
 | `_clean_summary(summary, text)` | the AI's summary and the message | new lines become spaces, trimmed, personal data hidden with `mask_pii`, then cut to 120; if empty, the first 120 characters of the hidden-data message | R23, G7 |
 | `apply_priority_rules(triage, text)` | a `TicketTriage` and the message | a **new** `TicketTriage` (`model_copy(update=...)`), in this order: R20, R21, R22, R23. The input is not changed. Never lowers a priority, never turns `needs_human` off | R20 to R23 |
@@ -94,9 +95,9 @@ All in `tests/test_triage.py`. Every test uses `FakeChatModel(structured_respons
 | `test_R20c_correct_id_stays` | R20-c |
 | `test_R20d_hash_before_id_is_found` | R20-d |
 | `test_R20e_no_id_anywhere_is_none` | R20-e |
-| `test_R20f_valid_ai_id_is_kept` | R20-f (after task 1) |
+| `test_R20f_message_id_wins_over_ai_id` | R20-f |
 | `test_R20g_bad_ai_text_falls_back_to_message_id` | R20-g |
-| `test_R20h_valid_ai_id_is_kept_when_message_has_none` | R20-h (after task 1) |
+| `test_R20h_ai_id_not_in_message_becomes_none` | R20-h |
 | `test_R21a_shock_and_smoke_is_urgent` | R21-a |
 | `test_R21b_each_safety_word_is_urgent` (19 cases) | R21-b |
 | `test_R21c_any_capitals_count` | R21-c |
@@ -127,14 +128,15 @@ All in `tests/test_triage.py`. Every test uses `FakeChatModel(structured_respons
 | `test_Bd_phone_number_is_hidden_from_model_and_summary` | B-d |
 | `test_triage_calls_with_structured_output_once` | contract (TECH-REQUIREMENTS section 4) |
 | `test_apply_priority_rules_returns_a_new_object` | contract (`model_copy`, input unchanged) |
-| `test_cli_triage_prints_six_lines` | command output (section 5) |
+| `test_cli_triage_prints_six_lines` | C-a (section 5) |
+| `test_cli_triage_prints_none_for_missing_order_id` | C-b |
 | `test_G11_triage_case_passes_when_category_is_accepted` | G11 |
 | `test_G11_triage_case_fails_when_category_is_wrong` | G11 |
 
-That is 47 test functions (about 75 cases with the word lists), well over the 6 the bonus asks for. "shocked" is R21d. Expected values come from the brief and the spec, never from running the code.
+That is 48 test functions (about 75 cases with the word lists), well over the 6 the bonus asks for. "shocked" is R21d. Expected values come from the brief and the spec, never from running the code.
 
 ## 7. Risks
-- **The AI's ID is trusted when it is valid (design, spec change 1).** If the AI invents `QB-1099` and the message has `QB-1005`, the result is the wrong ID. The brief only says to use the message's ID when the AI misses it, so this follows the brief. If you want the message to always win, R20-f and R20-h and `_choose_order_id` change in one place.
+- **The message ID always wins (decided).** The AI's ID is ignored, so a correct AI ID that the customer did not type (for example read from earlier text) is lost. The brief's R20 only says to use the message's ID when the AI misses it; the stricter rule is our decision (spec section 7). If the client prefers "AI wins if valid", R20-f, R20-h, their tests and `_choose_order_id` change in one place.
 - **Whole words are strict.** "Social-Media" (hyphen), "fire-works", Urdu script and "burning" are not matched or are decided by the regex edge. `\b` treats a hyphen as a boundary, so "fire-works" would match "fire". This is accepted and is in spec section 5; report false positives, do not edit the client's list.
 - **`sick` and `burn` give false urgent** ("sick of waiting"). Accepted in the spec.
 - **A real model may return a value outside the lists or a bad shape.** `with_structured_output` can raise its own error type. Only a validation or parsing error goes to the fallback; a network or key error is not hidden, so the command can say so.
