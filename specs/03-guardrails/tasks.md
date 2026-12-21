@@ -30,6 +30,6 @@
 - [x] 17 (G11, G12): run the evals once | Files: evals/results.md | Done when: at least 9 of 12 cases and 10 of 10 attacks, saved in the results file; a miss is reported before anything is changed
 
 ### After the evals
-- [ ] 18 (G8, R25): Rejected refunds are told clearly; no arrival promises | Files: tests/test_guardrails.py, copilot/agent.py, specs/03-guardrails/spec.md, plan.md | Done when: G8d and R25d are green and all other tests still pass
+- [x] 18 (G8, R25): Rejected refunds are told clearly; no arrival promises | Files: tests/test_guardrails.py, copilot/agent.py, specs/03-guardrails/spec.md, plan.md | Done when: G8d and R25d are green and all other tests still pass
 
-- [ ] Last: run `uv run pytest`, set the spec status to Done | Done when: all tests are green
+- [x] Last: run `uv run pytest`, set the spec status to Done | Done when: all tests are green
