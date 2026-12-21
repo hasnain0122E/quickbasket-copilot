@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from langchain_core.language_models import BaseChatModel
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel, Field, model_validator
@@ -31,6 +33,17 @@ from copilot.service import (
 from copilot.store import Store
 
 DEFAULT_LOG_PATH = "logs/copilot.jsonl"
+WEB_DIR = Path(__file__).resolve().parent / "web"  # F1: the page's own files
+# F2, F3: the page may load only from this service, and nothing may frame it.
+PAGE_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+        "connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+}
 THREAD_ID_PATTERN = r"^[A-Za-z]{1,64}$"  # B24: 1 to 64 letters
 UNAUTHORIZED = "A valid staff token is required."  # B17: one fixed text for every 401
 WAITING_TEXT = "A refund is waiting for staff."
@@ -187,8 +200,15 @@ def create_app(
         """B14: the 8 counts of the log."""
         return summarize_logs(request.app.state.log_path)
 
+    @open_routes.get("/", include_in_schema=False)
+    def page() -> FileResponse:
+        """F1: the staff page. It holds no data, so it needs no token."""
+        return FileResponse(WEB_DIR / "index.html", headers=PAGE_HEADERS)
+
     app.include_router(open_routes)
     app.include_router(staff_routes)
+    # F1, F3: the page's files only; StaticFiles never serves a path outside its folder.
+    app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
     return app
 
 
