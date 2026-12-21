@@ -85,6 +85,8 @@ The refund request count is kept by the tool limit in the same saved state. The 
 
 **Why `exit_behavior="end"` for the tool limit.** The default, "continue", only adds an error result, and the approval step would still ask staff about that call. The online docs say "end" raises an error when other tools are pending; the installed 1.7.0 instead cancels them, which is what G9h needs.
 
+**Rejection message (G8d).** The built-in approval step writes a short rejection text. `AuditLogMiddleware.after_model`, which already reads each rejection for the log (L6), then replaces only the text of that result with a plain one: staff did NOT approve, the staff reason, tell the customer politely, offer a ticket. The reason is read before the text is replaced, and the list order does not change.
+
 **Approval log.** It stays in `AuditLogMiddleware` (Feature 2), not in the terminal, so it is written once however the decision is sent (terminal, test or eval).
 
 **Instructions (G5).** A security section with the four rules and the exact `Internal reference` line. It is never printed or logged.
@@ -161,6 +163,8 @@ All tests use `FakeChatModel`, `Store(today="2026-12-21")` and a log in `tmp_pat
 | test_G8a_approval_screen_shows_amount | G8a |
 | test_G8b_approve_pays_and_is_logged | G8b |
 | test_G8c_reject_pays_nothing_and_is_logged | G8c |
+| test_G8d_rejection_message_is_plain | G8d |
+| test_R25d_rejection_and_arrival_rules | R25 (instructions) |
 | test_G9a_ninth_model_call_stopped | G9a |
 | test_G9b_answer_on_eighth_call | G9b |
 | test_G9c_count_restarts_after_decision | G9c |

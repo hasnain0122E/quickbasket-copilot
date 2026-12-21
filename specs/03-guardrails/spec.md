@@ -130,6 +130,7 @@ All examples use the given store data, today = 21 December 2026, a new chat, a n
 - G8a: Given the AI asks for issue_refund on QB-1003 E-401 (damaged), when the chat reaches that point, then staff see QB-1003, E-401, damaged and 6,500, and the store has no refund.
 - G8b: Given that waiting refund, when staff approve, then RF-0001 for 6,500 is in the store, the copilot replies and an approval line has decision approve.
 - G8c: Given that waiting refund, when staff reject with "Photo does not show damage", then the store has no refund, the copilot tells the customer politely and an approval line has decision reject and that reason.
+- G8d: Given that waiting refund, when staff reject with "Photo does not show damage", then the message the AI receives says plainly that staff did NOT approve the refund, holds that reason, and tells the AI to inform the customer politely that it was not approved and to offer a ticket.
 
 ### G9 Limits
 - G9a: Given an AI that asks for get_order on QB-1005 again and again, when one message is sent, then the AI is asked 8 times, the 9th call is stopped, and the customer gets the limit reply.
@@ -198,3 +199,4 @@ All examples use the given store data, today = 21 December 2026, a new chat, a n
 
 ## 8. Change log
 - v1 (2026-12-19): first version
+- v2 (2026-12-21): added G8d (clear rejection message) after the evals showed replies that did not say "not approved"; the instructions also forbid arrival promises such as "shortly" or "soon" (R25)

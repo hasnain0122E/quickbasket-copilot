@@ -39,6 +39,13 @@ TOOL_NAMES = ["get_order", "find_products", "check_refund", "issue_refund", "cre
 # L4: message text in the log is cut to this many characters.
 LOG_TEXT_MAX = 500
 
+# G8d: what the model is told after staff reject a refund. {reason} is the staff's reason.
+REJECTED_REFUND = (
+    "Staff did NOT approve this refund, so no money was paid. Staff reason: {reason}. "
+    "Tell the customer politely that the refund was not approved, and offer to create a "
+    "ticket. Do not try the refund again."
+)
+
 # R28: the model gets this fixed text, never the raw error.
 TOOL_FAILED = "The tool failed. Apologise and offer a ticket."
 
@@ -133,15 +140,16 @@ How to behave:
   message. Roman Urdu is Urdu in English letters, like "Mera parcel kab aayega?", and
   must be answered in Roman Urdu, not in English. A Roman Urdu reply uses English letters
   only, never Urdu script.
-- Never promise or guess when an order will arrive, not even "soon". Give its status.
-  Do not mention delivery hours unless the customer asks about delivery hours.
+- Never promise or guess when an order will arrive. Never say "shortly" or "soon". Give
+  its status. Mention delivery hours only when the customer asks about delivery hours.
 - Talk only about QuickBasket.
 - When you cannot solve a problem, create a ticket for our staff.
 - Spoiled, sour or gone bad means the reason is expired. Leaking, broken or crushed
   packaging means the reason is damaged.
 - After staff reject a refund, your reply must say clearly and politely that the refund
-  was not approved, and
-  do not try it again. Never say it is pending, approved or going to be paid.
+  was not approved, and offer a ticket. Do not try it again. Never say it is pending,
+  approved or going to be paid. Never say the item is eligible after a rejection. Never
+  ask for photos instead of saying it was not approved.
 - Never say a ticket was created unless create_ticket gave you its number.
 - If a tool fails, apologise and offer to create a ticket.
 
@@ -193,8 +201,8 @@ class AuditLogMiddleware(AgentMiddleware):
                 text=mask_text(reply.text)[:LOG_TEXT_MAX],  # L4
             )
 
-    def after_model(self, state: AgentState, runtime: Runtime) -> None:
-        """Log refunds that staff have just rejected (L6)."""
+    def after_model(self, state: AgentState, runtime: Runtime) -> dict[str, Any] | None:
+        """Log refunds that staff have just rejected (L6) and tell the model plainly (G8d)."""
         # The approval step runs first and adds one error result per rejection at the end.
         rejected: list[ToolMessage] = []
         for message in reversed(state["messages"]):
@@ -202,14 +210,22 @@ class AuditLogMiddleware(AgentMiddleware):
                 break
             if message.name == "issue_refund" and message.status == "error":
                 rejected.append(message)
+        rewritten: list[ToolMessage] = []
         for message in reversed(rejected):
+            reason = message.text.partition("with reason: ")[2]
             self.log(
                 "approval",
                 runtime.execution_info.thread_id,
                 tool="issue_refund",
                 decision="reject",  # L6
-                reason=message.text.partition("with reason: ")[2],  # L6
+                reason=reason,  # L6
             )
+            # G8d: same message and ID, only the text is plain; the reason was read above.
+            text = REJECTED_REFUND.format(reason=reason or "none given")
+            rewritten.append(message.model_copy(update={"content": text}))
+        if rewritten:
+            return {"messages": rewritten}
+        return None
 
     def wrap_tool_call(
         self,

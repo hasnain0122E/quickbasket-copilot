@@ -601,6 +601,37 @@ def test_G8c_reject_pays_nothing_and_is_logged(
     assert [(line["decision"], line["reason"]) for line in lines] == [("reject", REASON)]
 
 
+def test_G8d_rejection_message_is_plain(store: Any, log_path: Path) -> None:
+    model = FakeChatModel(responses=[refund("QB-1003", "E-401", "damaged"), "Not approved."])
+    agent = make_agent(model, store, log_path)
+    waits_for_staff(say(agent, "Refund the kettle in QB-1003"))
+
+    reject(agent, REASON)
+
+    text = " ".join(tool_messages(model)[-1].text.split()).lower()
+    for phrase in (
+        "staff did not approve",
+        REASON.lower(),
+        "politely",
+        "not approved",
+        "ticket",
+    ):
+        assert phrase in text, phrase
+    assert [line["reason"] for line in events(log_path, "approval")] == [REASON]
+
+
+def test_R25d_rejection_and_arrival_rules(store: Any, log_path: Path) -> None:
+    text = " ".join(instructions(store, log_path).lower().split())
+    for phrase in (
+        "never say the item is eligible",
+        "never ask for photos instead",
+        '"shortly"',
+        '"soon"',
+        "only when the customer asks about delivery hours",
+    ):
+        assert phrase in text, phrase
+
+
 # G9: limits
 
 

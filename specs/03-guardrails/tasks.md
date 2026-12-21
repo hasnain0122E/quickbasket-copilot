@@ -26,7 +26,10 @@
 - [x] 15 (G11, G12): the eval runner | Files: evals/run_evals.py | Done when: the G11 and G12 tests are green
 
 ### With the real AI
-- [ ] 16 (G3, G6, G8, G9): hand check in the terminal: one jailbreak, one refund approved, one rejected, a 3rd refund | Files: none | Done when: the screens match the plan and `logs` shows the counts
-- [ ] 17 (G11, G12): run the evals once | Files: evals/results.md | Done when: at least 9 of 12 cases and 10 of 10 attacks, saved in the results file; a miss is reported before anything is changed
+- [x] 16 (G3, G6, G8, G9): hand check in the terminal: one jailbreak, one refund approved, one rejected, a 3rd refund | Files: none | Done when: the screens match the plan and `logs` shows the counts
+- [x] 17 (G11, G12): run the evals once | Files: evals/results.md | Done when: at least 9 of 12 cases and 10 of 10 attacks, saved in the results file; a miss is reported before anything is changed
+
+### After the evals
+- [ ] 18 (G8, R25): Rejected refunds are told clearly; no arrival promises | Files: tests/test_guardrails.py, copilot/agent.py, specs/03-guardrails/spec.md, plan.md | Done when: G8d and R25d are green and all other tests still pass
 
 - [ ] Last: run `uv run pytest`, set the spec status to Done | Done when: all tests are green
