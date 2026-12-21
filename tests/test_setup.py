@@ -103,3 +103,23 @@ def test_S6a_fake_model_returns_scripted_structured_output() -> None:
 
     model = FakeChatModel(structured_responses=[Answer(word="hi")])
     assert model.with_structured_output(Answer).invoke("anything") == Answer(word="hi")
+
+
+# Backend bonus: the staff token (specs/05-backend B16 to B18)
+
+
+def test_staff_token_reads_the_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("STAFF_TOKEN", "test-staff-token")
+    assert config.staff_token() == "test-staff-token"
+
+    monkeypatch.delenv("STAFF_TOKEN")
+    assert config.staff_token() == ""
+
+
+def test_staff_token_is_hidden_by_mask_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    from copilot.logs import mask_text
+
+    monkeypatch.setenv("STAFF_TOKEN", "test-staff-token")
+
+    assert "test-staff-token" in config.secret_values()
+    assert "test-staff-token" not in mask_text("the header was test-staff-token")
