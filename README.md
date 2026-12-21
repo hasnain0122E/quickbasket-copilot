@@ -13,7 +13,7 @@ Write 2 or 3 lines.
 - [ ] Bonus: ticket triage
 - [ ] Bonus: client change card
 - [x] Bonus: backend (FastAPI)
-- [ ] Bonus: frontend
+- [x] Bonus: frontend
 - [ ] Bonus: tracing (LangSmith)
 - [ ] Bonus: GitHub test check
 

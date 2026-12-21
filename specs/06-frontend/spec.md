@@ -1,7 +1,7 @@
 # Spec: Frontend (bonus)
 
 - Feature: 06 Frontend
-- Status: Draft
+- Status: Done
 <!-- Draft = being written. Checked = you checked it against the brief. Done = merged. -->
 
 > A spec says WHAT and WHY. Do not write code, file names or libraries here.
@@ -152,3 +152,4 @@ All examples use the given store data, today = 21 December 2026, a new store and
 
 ## 8. Change log
 - v1 (2026-12-21): first version
+- v2 (2026-12-21): checked in a real browser; F10a test narrowed to the script's real intent (no branch on the refusal text), because "Blocked messages" is the legitimate name of a log count (F21)

@@ -22,6 +22,7 @@ The AI only talks and chooses tools; Python code does the real work and checks e
 - Run tests: `uv run pytest`
 - Run the app: `uv run python -m copilot.cli chat` (also `logs`, `logs --last 20`, `triage "message"`)
 - Run the web service: `uv run python -m copilot.api` (needs `STAFF_TOKEN` in `.env` for the staff routes)
+- Open the staff page: start the web service, then go to `http://127.0.0.1:8000/` (page files are in `copilot/web/`; the staff token is typed on the page, never stored on disk)
 
 ## 4. How we work
 - Before any task, read this file, then the feature's `spec.md`, `plan.md` and `tasks.md`.
