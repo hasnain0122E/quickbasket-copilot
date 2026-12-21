@@ -1,53 +1,39 @@
 """The staff terminal: `chat`, `logs`, `logs --last N` and `triage "message"` (R27, L8)."""
 
 import argparse
-import secrets
-import string
 import sys
 from collections.abc import Callable
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage
-from langgraph.types import Command
+from langgraph.checkpoint.memory import InMemorySaver
 
 from copilot.agent import build_agent
 from copilot.config import ConfigError, get_model
 from copilot.guardrails import REFUSAL_REPLY
 from copilot.logs import log_event, mask_text, read_events, summarize_logs
 from copilot.safety import check_input
+from copilot.service import STATUS_APPROVAL, ChatService, PendingRefund, TurnResult, new_chat_id
 from copilot.store import Store
 from copilot.triage import triage_message
 
 DEFAULT_LOG_PATH = "logs/copilot.jsonl"
 LOG_BLOCKED_TEXT_MAX = 200  # G3: characters of a blocked message in the log
-SORRY = "Copilot: Sorry, something went wrong and I could not answer. Please try again."
 
 Ask = Callable[[str], str]
 Show = Callable[..., Any]
 
 
-def _new_chat_id() -> str:
-    """A new random chat ID (R26). Letters only, so it is never masked as a number."""
-    return "".join(secrets.choice(string.ascii_lowercase) for _ in range(16))
-
-
-def _ask_decision(
-    action: dict[str, Any], store: Store, input_fn: Ask, output_fn: Show
-) -> dict[str, str]:
+def _ask_decision(pending: PendingRefund, input_fn: Ask, output_fn: Show) -> dict[str, str]:
     """Show one waiting refund and ask staff to approve or reject it (G8)."""
-    args = action["args"]
-    # G8: the amount comes from the store's own check, never from the AI.
-    check = store.check_refund(
-        args.get("order_id", ""), args.get("sku", ""), args.get("reason", "")
-    )
     output_fn("Approval needed: refund")
+    # G8: the amount comes from the store's own check, never from the AI.
     output_fn(
-        f"  Order: {args.get('order_id', '?')}   Item: {args.get('sku', '?')}"
-        f"   Reason: {args.get('reason', '?')}   Amount: Rs {check['amount']:,}"
+        f"  Order: {pending.order_id}   Item: {pending.sku}"
+        f"   Reason: {pending.reason}   Amount: Rs {pending.amount:,}"
     )
-    if not check["eligible"]:
-        output_fn(f"  The store will refuse this: {check['message']}")  # G8, G10
+    if not pending.eligible:
+        output_fn(f"  The store will refuse this: {pending.message}")  # G8, G10
     answer = ""
     while answer not in ("approve", "reject"):  # G8: ask again for anything else
         answer = input_fn("Approve or reject? ").strip().lower()
@@ -59,42 +45,35 @@ def _ask_decision(
     return {"type": "reject", "message": reason}
 
 
+def _settle(
+    service: ChatService, result: TurnResult, input_fn: Ask, output_fn: Show
+) -> TurnResult:
+    """Ask staff about every waiting refund until the copilot has finished (G8)."""
+    show_tool = lambda name: output_fn(f"Using {name}...")  # noqa: E731  R27
+    while result.status == STATUS_APPROVAL:
+        decisions = [_ask_decision(item, input_fn, output_fn) for item in result.pending]
+        result = service.decide_all(result.thread_id, decisions, on_tool=show_tool)
+    return result
+
+
 def _answer(
-    agent: Any, store: Store, line: str, thread_id: str, input_fn: Ask, output_fn: Show
+    service: ChatService, line: str, thread_id: str, input_fn: Ask, output_fn: Show
 ) -> None:
     """Answer one message: show the tools used, then the finished reply (R27)."""
-    config = {"configurable": {"thread_id": thread_id}}
-    payload: Any = {"messages": [{"role": "user", "content": line}]}
-    while payload is not None:
-        actions: list[dict[str, Any]] = []
-        for chunk in agent.stream(payload, config, stream_mode="updates"):
-            if "__interrupt__" in chunk:
-                actions = chunk["__interrupt__"][0].value["action_requests"]
-                continue
-            for message in (chunk.get("model") or {}).get("messages", []):
-                if not isinstance(message, AIMessage):
-                    continue
-                for call in message.tool_calls:
-                    # R27: show each tool; a refund is shown only once it is approved.
-                    if call["name"] != "issue_refund":
-                        output_fn(f"Using {call['name']}...")
-        payload = None
-        if actions:
-            decisions = [
-                _ask_decision(action, store, input_fn, output_fn) for action in actions
-            ]
-            for decision in decisions:
-                if decision["type"] == "approve":
-                    output_fn("Using issue_refund...")  # R27
-            payload = Command(resume={"decisions": decisions})
-    # G3, G6, G9: read the finished chat, so block and limit replies show and a leak never does.
-    reply = agent.get_state(config).values["messages"][-1].text
-    output_fn(f"Copilot: {reply}")  # R27: the reply appears once, when it is complete
+    waiting = service.pending(thread_id)
+    if waiting:  # a refund still waits (after an error): staff decide it first
+        first = TurnResult(STATUS_APPROVAL, thread_id, None, waiting, [])
+        output_fn(f"Copilot: {_settle(service, first, input_fn, output_fn).reply}")
+    result = service.send(
+        thread_id, line, on_tool=lambda name: output_fn(f"Using {name}...")  # R27
+    )
+    result = _settle(service, result, input_fn, output_fn)
+    output_fn(f"Copilot: {result.reply}")  # R27: the reply appears once, when it is complete
 
 
-def _chat(agent: Any, store: Store, input_fn: Ask, output_fn: Show, log_path: str) -> None:
+def _chat(service: ChatService, input_fn: Ask, output_fn: Show) -> None:
     """Read messages until "exit" (R27)."""
-    thread_id = _new_chat_id()
+    thread_id = new_chat_id()
     output_fn('Type a message. "new" starts a new chat, "exit" ends.')
     while True:
         try:
@@ -105,22 +84,12 @@ def _chat(agent: Any, store: Store, input_fn: Ask, output_fn: Show, log_path: st
             if command == "exit":  # R27
                 return
             if command == "new":  # R26, R27
-                thread_id = _new_chat_id()
+                thread_id = new_chat_id()
                 output_fn("Started a new chat.")
                 continue
-            _answer(agent, store, line, thread_id, input_fn, output_fn)
+            _answer(service, line, thread_id, input_fn, output_fn)
         except (EOFError, KeyboardInterrupt):
             return
-        except Exception as error:  # R28: the chat never crashes
-            log_event(
-                log_path,
-                "error",
-                "ERROR",
-                thread_id=thread_id,
-                where="model",
-                error=f"{type(error).__name__}: {error}",
-            )
-            output_fn(SORRY)
 
 
 def _format_line(event: dict[str, Any]) -> str:
@@ -200,8 +169,8 @@ def main(
     if args.command == "triage":
         return _run_triage(args.message, chat_model, output_fn, log_path)
     assert chat_store is not None
-    agent = build_agent(chat_model, chat_store, log_path=log_path)
-    _chat(agent, chat_store, input_fn, output_fn, log_path)
+    agent = build_agent(chat_model, chat_store, InMemorySaver(), log_path=log_path)
+    _chat(ChatService(agent, chat_store, log_path), input_fn, output_fn)
     return 0
 
 
