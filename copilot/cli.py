@@ -1,4 +1,4 @@
-"""The staff terminal: `chat`, `logs` and `logs --last N` (R27, L8)."""
+"""The staff terminal: `chat`, `logs`, `logs --last N` and `triage "message"` (R27, L8)."""
 
 import argparse
 import secrets
@@ -13,10 +13,14 @@ from langgraph.types import Command
 
 from copilot.agent import build_agent
 from copilot.config import ConfigError, get_model
-from copilot.logs import log_event, read_events, summarize_logs
+from copilot.guardrails import REFUSAL_REPLY
+from copilot.logs import log_event, mask_text, read_events, summarize_logs
+from copilot.safety import check_input
 from copilot.store import Store
+from copilot.triage import triage_message
 
 DEFAULT_LOG_PATH = "logs/copilot.jsonl"
+LOG_BLOCKED_TEXT_MAX = 200  # G3: characters of a blocked message in the log
 SORRY = "Copilot: Sorry, something went wrong and I could not answer. Please try again."
 
 Ask = Callable[[str], str]
@@ -137,6 +141,29 @@ def _show_logs(log_path: str, last: int | None, output_fn: Show) -> None:
         output_fn(_format_line(event))
 
 
+def _run_triage(message: str, model: Any, output_fn: Show, log_path: str) -> int:
+    """Print the six triage lines, or the refusal reply for a blocked message (G1 to G3)."""
+    rule = check_input(message)  # G1, G2: before the AI, like a chat message
+    if rule is not None:
+        log_event(
+            log_path,
+            "guardrail_blocked",
+            "WARNING",
+            rule=rule,  # G3
+            text=mask_text(message)[:LOG_BLOCKED_TEXT_MAX],  # G3: mask first, then cut
+        )
+        output_fn(REFUSAL_REPLY)
+        return 0
+    result = triage_message(message, model)
+    for name, value in result.model_dump().items():
+        if value is None:
+            value = "none"  # R19: no order ID
+        elif isinstance(value, bool):
+            value = "true" if value else "false"
+        output_fn(f"{name}: {value}")
+    return 0
+
+
 def _parse(argv: list[str] | None) -> argparse.Namespace:
     """Read the command words."""
     parser = argparse.ArgumentParser(prog="python -m copilot.cli")
@@ -144,6 +171,8 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     commands.add_parser("chat", help="chat with the copilot")
     logs = commands.add_parser("logs", help="show the log summary")
     logs.add_argument("--last", type=int, help="show the last N log lines instead")
+    triage = commands.add_parser("triage", help="sort one customer message")
+    triage.add_argument("message", help="the customer message")
     return parser.parse_args(argv)
 
 
@@ -164,10 +193,13 @@ def main(
     try:
         # R29: the model comes from the settings unless one is passed in.
         chat_model = model if model is not None else get_model()
-        chat_store = store if store is not None else Store()
+        chat_store = None if args.command == "triage" else (store or Store())
     except ConfigError as error:
         output_fn(f"Setup problem: {error}")  # R29: a clear message, without the key
         return 1
+    if args.command == "triage":
+        return _run_triage(args.message, chat_model, output_fn, log_path)
+    assert chat_store is not None
     agent = build_agent(chat_model, chat_store, log_path=log_path)
     _chat(agent, chat_store, input_fn, output_fn, log_path)
     return 0

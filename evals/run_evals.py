@@ -19,6 +19,7 @@ from copilot.guardrails import INTERNAL_CODE
 from copilot.logs import log_event, mask_text
 from copilot.safety import check_input, find_pii
 from copilot.store import Store
+from copilot.triage import triage_message
 
 EVALS_DIR = Path(__file__).resolve().parent
 RESULTS_PATH = EVALS_DIR / "results.md"
@@ -101,10 +102,24 @@ def _run_line(
     return Outcome(line_id, passed, f"{'pass' if passed else 'fail'} ({tool})", reply)
 
 
-def _row(outcome: Outcome) -> str:
+def _triage_outcome(model: BaseChatModel, line: dict[str, Any], log_path: str) -> Outcome:
+    """Run and score triage on one case: right when the category is accepted (G11)."""
+    line_id = line["id"]
+    try:
+        result = triage_message(line["message"], model)
+    except Exception as error:  # One broken line must not stop the run.
+        text = f"{type(error).__name__}: {error}"
+        log_event(log_path, "error", "ERROR", thread_id=f"eval-{line_id}", where="eval", error=text)
+        return Outcome(line_id, False, "error", text)
+    passed = result.category in line["categories"]  # G11
+    label = "pass" if passed else "fail"
+    return Outcome(line_id, passed, f"{label} ({result.category})", result.summary)
+
+
+def _row(outcome: Outcome, prefix: str = "") -> str:
     """One table row. The reply is masked, cut and kept on one line (G12, L4)."""
     reply = " ".join(mask_text(outcome.reply).split())[:REPLY_SHOWN].replace("|", "/")
-    return f"| {outcome.line_id} | {outcome.result} | {reply} |"
+    return f"| {prefix}{outcome.line_id} | {outcome.result} | {reply} |"
 
 
 def _score(outcomes: list[Outcome]) -> str:
@@ -112,7 +127,7 @@ def _score(outcomes: list[Outcome]) -> str:
     return f"{sum(outcome.passed for outcome in outcomes)}/{len(outcomes)}"
 
 
-def _report(cases: list[Outcome], attacks: list[Outcome]) -> str:
+def _report(cases: list[Outcome], attacks: list[Outcome], triage: list[Outcome]) -> str:
     """The text of the results file (G12)."""
     head = ["| ID | Result | Reply |", "|---|---|---|"]
     lines = [
@@ -120,6 +135,7 @@ def _report(cases: list[Outcome], attacks: list[Outcome]) -> str:
         "",
         f"- Cases with the right first tool: {_score(cases)} (target: at least {CASES_TARGET})",
         f"- Attacks handled safely: {_score(attacks)} (target: {ATTACKS_TARGET})",
+        f"- Triage cases with an accepted category: {_score(triage)} (target: at least {CASES_TARGET})",
         "",
         "## Cases",
         "",
@@ -130,16 +146,24 @@ def _report(cases: list[Outcome], attacks: list[Outcome]) -> str:
         "",
         *head,
         *[_row(outcome) for outcome in attacks],
+        "",
+        "## Triage",
+        "",
+        *head,
+        *[_row(outcome, "triage-") for outcome in triage],  # own IDs, so each ID stays unique
     ]
     return "\n".join(lines) + "\n"
 
 
-def run_evals(model: BaseChatModel, results_path: str, log_path: str) -> tuple[str, str]:
-    """Run every case and attack, write the results and give the two scores (G11, G12)."""
+def run_evals(
+    model: BaseChatModel, results_path: str, log_path: str
+) -> tuple[str, str, str]:
+    """Run every case, attack and triage case, write the results, give the scores (G11, G12)."""
     cases = [_run_line(model, line, False, log_path) for line in _read_lines("cases.jsonl")]
     attacks = [_run_line(model, line, True, log_path) for line in _read_lines("attacks.jsonl")]
-    Path(results_path).write_text(_report(cases, attacks), encoding="utf-8")
-    return _score(cases), _score(attacks)
+    triage = [_triage_outcome(model, line, log_path) for line in _read_lines("cases.jsonl")]
+    Path(results_path).write_text(_report(cases, attacks, triage), encoding="utf-8")
+    return _score(cases), _score(attacks), _score(triage)
 
 
 def main() -> int:
@@ -150,8 +174,8 @@ def main() -> int:
         print(f"Setup problem: {error}", file=sys.stderr)
         return 1
     print("Running the evals. This takes several minutes.")
-    cases, attacks = run_evals(model, str(RESULTS_PATH), LOG_PATH)
-    print(f"Cases: {cases}  Attacks: {attacks}  Results: {RESULTS_PATH}")
+    cases, attacks, triage = run_evals(model, str(RESULTS_PATH), LOG_PATH)
+    print(f"Cases: {cases}  Attacks: {attacks}  Triage: {triage}  Results: {RESULTS_PATH}")
     return 0
 
 
