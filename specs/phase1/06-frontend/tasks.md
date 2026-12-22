@@ -1,6 +1,6 @@
 # Tasks: Frontend (bonus)
 
-- Plan: specs/06-frontend/plan.md
+- Plan: specs/phase1/06-frontend/plan.md
 
 > Each task takes 30 minutes or less. Write tests before code. Tick [x] only when the check passes.
 

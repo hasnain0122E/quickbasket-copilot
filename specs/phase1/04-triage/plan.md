@@ -1,6 +1,6 @@
 # Plan: Ticket triage
 
-- Spec: specs/04-triage/spec.md
+- Spec: specs/phase1/04-triage/spec.md
 
 > A plan says HOW. Do not add new rules here. If a rule is missing, add it to the spec first.
 

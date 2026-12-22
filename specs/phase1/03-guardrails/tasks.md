@@ -1,6 +1,6 @@
 # Tasks: Guardrails and evals
 
-- Plan: specs/03-guardrails/plan.md
+- Plan: specs/phase1/03-guardrails/plan.md
 
 > Each task takes 30 minutes or less. Write tests before code. Tick [x] only when the check passes.
 

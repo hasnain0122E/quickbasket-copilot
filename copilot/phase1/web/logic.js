@@ -1,4 +1,4 @@
-/* QuickBasket staff page: pure logic (specs/06-frontend).
+/* QuickBasket staff page: pure logic (specs/phase1/06-frontend).
  *
  * Every decision of the page is a small function here. Nothing in this file touches
  * the page or the network, so Node can test it. app.js connects it to the screen.

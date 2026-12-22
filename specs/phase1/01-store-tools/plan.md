@@ -1,6 +1,6 @@
 # Plan: Store tools and privacy
 
-- Spec: specs/01-store-tools/spec.md
+- Spec: specs/phase1/01-store-tools/spec.md
 
 > A plan says HOW. Do not add new rules here. If a rule is missing, add it to the spec first.
 

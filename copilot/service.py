@@ -1,4 +1,4 @@
-"""The chat engine shared by the terminal and the web service (specs/05-backend).
+"""The chat engine shared by the terminal and the web service (specs/phase1/05-backend).
 
 It runs a customer message, finds a refund that waits for staff, and resumes it
 with the staff decision. The terminal (cli.py) and the service (api.py) are thin

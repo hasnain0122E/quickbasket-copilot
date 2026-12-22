@@ -1,4 +1,4 @@
-"""The backend service: the copilot over HTTP (specs/05-backend, B1 to B24).
+"""The backend service: the copilot over HTTP (specs/phase1/05-backend, B1 to B24).
 
 It uses the same agent, guardrails, staff approval and log as the terminal,
 through ChatService. State lives in memory and the service runs as one copy.
@@ -221,7 +221,7 @@ def main() -> int:
     except ConfigError as error:
         print(f"Setup problem: {error}")
         return 1
-    uvicorn.run(create_app(model), host="127.0.0.1", port=8000)
+    uvicorn.run(create_app(model), host="127.0.0.1", port=8001)
     return 0
 
 

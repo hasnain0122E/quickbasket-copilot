@@ -1,6 +1,6 @@
 # Plan: Guardrails and evals
 
-- Spec: specs/03-guardrails/spec.md
+- Spec: specs/phase1/03-guardrails/spec.md
 
 > A plan says HOW. Do not add new rules here. If a rule is missing, add it to the spec first.
 

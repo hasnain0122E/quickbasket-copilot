@@ -1,6 +1,6 @@
 ## What this pull request does
 - Feature: (for example: 01 Store tools and privacy)
-- Spec: (for example: specs/01-store-tools/spec.md)
+- Spec: (for example: specs/phase2/04-knowledge-base/spec.md)
 - Rules covered: (for example: R1 to R18)
 
 ## Tests
