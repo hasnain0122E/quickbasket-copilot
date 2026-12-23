@@ -167,7 +167,7 @@ def create_app(
     the_desk = desk if desk is not None else TicketDesk(config.db_path())
     agent = build_customer_agent(
         model if model is not None else config.get_model(),
-        store if store is not None else Store(),
+        store if store is not None else Store(db_path=config.db_path()),  # X3
         the_desk,
         search if search is not None else _help_search(),
         people,

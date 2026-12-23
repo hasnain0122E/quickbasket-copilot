@@ -10,7 +10,14 @@ from langchain_core.language_models import BaseChatModel
 from langgraph.checkpoint.memory import InMemorySaver
 
 from copilot.agent import build_agent
-from copilot.config import ConfigError, get_embeddings, get_model, get_vector_client, help_index
+from copilot.config import (
+    ConfigError,
+    db_path,
+    get_embeddings,
+    get_model,
+    get_vector_client,
+    help_index,
+)
 from copilot.guardrails import REFUSAL_REPLY
 from copilot.logs import log_event, mask_text, read_events, summarize_logs
 from copilot.safety import check_input
@@ -197,7 +204,7 @@ def main(
     try:
         # R29: the model comes from the settings unless one is passed in.
         chat_model = model if model is not None else get_model()
-        chat_store = None if args.command == "triage" else (store or Store())
+        chat_store = None if args.command == "triage" else (store or Store(db_path=db_path()))
     except ConfigError as error:
         output_fn(f"Setup problem: {error}")  # R29: a clear message, without the key
         return 1
