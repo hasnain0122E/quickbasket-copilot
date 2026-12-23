@@ -8,10 +8,13 @@ in memory, so the backend runs as one copy.
 import secrets
 import threading
 from collections import defaultdict
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from langchain_core.language_models import BaseChatModel
 from pydantic import BaseModel, Field
 
@@ -41,6 +44,16 @@ NOT_LOGGED_IN = "Please log in first."  # A10: one text for every 401
 TOKEN_BYTES = 32  # A2
 LOG_ID_MAX = 20  # a typed customer ID is cut in the log
 REPLY_PROMISE = "Our team replies within 24 hours."  # T9
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"  # the customer page
+PAGE_HEADERS = {  # W8: only our own scripts, styles and connections; no other site may frame it
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+        "connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+}
 
 
 class LoginRequest(BaseModel):
@@ -228,4 +241,11 @@ def create_app(
         """T10: the customer's own tickets."""
         return {"tickets": the_desk.for_customer(customer)}
 
+    @app.get("/", include_in_schema=False)
+    def page() -> FileResponse:
+        """W1 to W8: the customer page. It holds no data, so it needs no token."""
+        return FileResponse(WEB_DIR / "index.html", headers=PAGE_HEADERS)
+
+    # Only the page's own files; a path outside the folder is never served.
+    app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
     return app

@@ -79,10 +79,13 @@
 
   /** W3: the sources that the answer names after "From:" or "Source:", and all the others. */
   function sourceGroups(reply, sources) {
-    var marker = /(?:from|sources?)\s*\**\s*:/i.exec(String(reply || ""));
+    var marker = /(?:from|sources?|سورس|ماخذ|ذریعہ)\s*\**\s*:/i.exec(String(reply || ""));
     var after = marker ? " " + plain(reply.slice(marker.index + marker[0].length)) + " " : "";
     function has(text) {
-      return after !== "" && after.indexOf(" " + plain(text) + " ") !== -1;
+      var short = text.replace(/\([^)]*\)/g, " "); // the AI often leaves out "(…)" of a title
+      return [text, short].some(function (name) {
+        return after !== "" && after.indexOf(" " + plain(name) + " ") !== -1;
+      });
     }
     var full = sources.filter(function (source) {
       return has(source);

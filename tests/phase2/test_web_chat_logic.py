@@ -108,6 +108,25 @@ def test_W3a_a_title_without_a_heading_names_its_parts() -> None:
     assert groups == {"named": [POLICY], "checked": [FEE]}
 
 
+@pytest.mark.parametrize(
+    ("reply", "source"),
+    [
+        (
+            "Fresh items usi din aate hain. (From: Aam sawalat – Delivery kab hogi?)",
+            "Aam sawalat (FAQ in Roman Urdu) › Delivery kab hogi?",
+        ),
+        (
+            "جی ہاں، ہم کلِفٹن میں ڈیلیوری کرتے ہیں۔ (سورس: Delivery areas › Areas we deliver to)",
+            "Delivery areas › Areas we deliver to",
+        ),
+    ],
+)
+def test_W3a_names_as_the_real_ai_writes_them(reply: str, source: str) -> None:
+    other = "Delivery areas › Areas we do not deliver to yet"
+    groups = call("sourceGroups", reply, [source, other])
+    assert groups == {"named": [source], "checked": [other]}
+
+
 def test_W3b_not_found_only_has_checked_pages() -> None:
     reply = "I could not find a refund policy for that in our help center."
     assert call("sourceGroups", reply, [FEE, POLICY]) == {"named": [], "checked": [FEE, POLICY]}
