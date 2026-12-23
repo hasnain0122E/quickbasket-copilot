@@ -1,0 +1,290 @@
+/* QuickBasket customer chat: a Karachi kiryana shop. Light is the shop by day, dark is by night. */
+
+@font-face {
+  font-family: "Baloo Bhaijaan 2";
+  src: url("fonts/baloo-latin.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122;
+}
+@font-face {
+  font-family: "Baloo Bhaijaan 2";
+  src: url("fonts/baloo-arabic.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFC;
+}
+
+:root {
+  --wall: #d9e8cb;
+  --paper: #ffffff;
+  --ink: #14291f;
+  --muted: #44594b;
+  --line: #aec49f;
+  --green: #0f5b3e;
+  --green-deep: #0a4630;
+  --on-green: #f4fbef;
+  --red: #c4301c;
+  --awning: #fffaf0;
+  --mango: #f7b32b;
+  --mango-deep: #e79d0c;
+  --on-mango: #14291f;
+  --slip: #fff3cb;
+  --slip-ink: #2a2413;
+  --slip-line: #cdbb83;
+  --error: #a32413;
+  --slat: #5f8f78;
+  --slat-dark: #4b7863;
+  --slat-light: #74a48d;
+  --sign: "Baloo Bhaijaan 2", system-ui, sans-serif;
+  --text: system-ui, -apple-system, "Segoe UI", Roboto, "Baloo Bhaijaan 2", sans-serif;
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wall: #10201a;
+    --paper: #1c332a;
+    --ink: #edf5e8;
+    --muted: #a9bfae;
+    --line: #35523f;
+    --green: #1c7551;
+    --green-deep: #135c3e;
+    --awning: #e9e0cb;
+    --red: #b02c1a;
+    --slip: #f1e2b2;
+    --error: #ff9d8c;
+    --slat: #27473a;
+    --slat-dark: #1c362b;
+    --slat-light: #315646;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--wall);
+  color: var(--ink);
+  font: 1rem/1.55 var(--text);
+  overflow: hidden;
+}
+h1, h2, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+button, input, textarea { font: inherit; color: inherit; }
+::selection { background: var(--mango); color: var(--on-mango); }
+textarea, input { caret-color: var(--red); }
+:focus-visible { outline: 3px solid var(--mango-deep); outline-offset: 2px; }
+* { scrollbar-color: var(--line) transparent; scrollbar-width: thin; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.noscript { padding: 2rem; text-align: center; }
+
+/* Buttons */
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
+  min-height: 44px; padding: 0.3rem 1.05rem 0.2rem;
+  border: 2px solid transparent; border-radius: 10px; cursor: pointer;
+  font: 700 1.05rem/1.2 var(--sign); white-space: nowrap;
+  transition: background-color 0.18s var(--out), transform 0.18s var(--out), opacity 0.18s;
+}
+.button svg { flex: none; margin-top: -0.15rem; }
+.button:active:not(:disabled) { transform: translateY(2px); }
+.button:disabled { opacity: 0.5; cursor: not-allowed; }
+.button--mango { background: var(--mango); color: var(--on-mango); }
+.button--mango:hover:not(:disabled) { background: var(--mango-deep); }
+.button--green { background: var(--green); color: var(--on-green); }
+.button--green:hover:not(:disabled) { background: var(--green-deep); }
+.button--quiet { border-color: var(--line); background: transparent; }
+.button--quiet:hover:not(:disabled) { background: var(--paper); }
+.button--wide { width: 100%; min-height: 52px; font-size: 1.25rem; }
+
+/* The awning: red and white stripes with a round edge */
+.awning {
+  --w: 34px;
+  height: 40px; flex: none;
+  background: repeating-linear-gradient(90deg, var(--red) 0 var(--w), var(--awning) var(--w) calc(2 * var(--w)));
+  -webkit-mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--w) / 2) no-repeat,
+    radial-gradient(circle at 50% 0, #000 calc(var(--w) / 2 - 0.5px), transparent calc(var(--w) / 2)) bottom left / var(--w) calc(var(--w) / 2) repeat-x;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--w) / 2) no-repeat,
+    radial-gradient(circle at 50% 0, #000 calc(var(--w) / 2 - 0.5px), transparent calc(var(--w) / 2)) bottom left / var(--w) calc(var(--w) / 2) repeat-x;
+}
+
+/* The shop */
+.shop { height: 100dvh; display: flex; flex-direction: column; }
+.signboard {
+  display: flex; align-items: center; gap: 1rem;
+  padding: 0.7rem max(1.25rem, calc((100vw - 1180px) / 2)) 0.5rem;
+  background: var(--green); color: var(--on-green);
+}
+.signboard__name { font: 800 1.75rem/1 var(--sign); color: var(--mango); letter-spacing: -0.01em; }
+.signboard__customer { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.signboard__nav { display: flex; gap: 0.4rem; }
+.sign-button {
+  min-height: 44px; padding: 0.2rem 0.85rem 0.1rem; border: 0; border-radius: 10px; cursor: pointer;
+  background: transparent; color: var(--on-green); font: 700 1.05rem/1.2 var(--sign); white-space: nowrap;
+  transition: background-color 0.18s var(--out);
+}
+.sign-button:hover { background: var(--green-deep); }
+.sign-button[aria-expanded="true"] { background: var(--on-green); color: #0a4630; }
+
+.counter {
+  flex: 1; min-height: 0; width: 100%; max-width: 1180px; margin: 0 auto;
+  display: flex; justify-content: center; gap: 2rem; padding: 0 1.25rem;
+}
+.chat { flex: 1 1 46rem; max-width: 46rem; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+
+/* Conversation */
+.messages { flex: 1; min-height: 0; overflow-y: auto; padding: 1.5rem 0.25rem 1rem; display: flex; flex-direction: column; gap: 1.1rem; }
+.messages > :first-child { margin-top: auto; }
+.welcome { padding-bottom: 0.5rem; }
+.welcome .goods { width: min(100%, 34rem); margin: 0 0 1.4rem; padding: 0; border-bottom: 8px solid var(--green); border-radius: 0 0 3px 3px; }
+.welcome h2 span { white-space: nowrap; }
+.welcome h2 { font: 800 clamp(1.9rem, 5vw, 2.7rem)/1.08 var(--sign); text-wrap: balance; }
+.welcome p { max-width: 34rem; margin-top: 0.4rem; color: var(--muted); }
+.asks { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.1rem; }
+.ask {
+  min-height: 44px; padding: 0.5rem 1rem; border: 2px solid var(--line); border-radius: 10px;
+  background: var(--paper); cursor: pointer; text-align: start; transition: border-color 0.18s var(--out);
+}
+.ask:hover:not(:disabled) { border-color: var(--green); }
+.ask:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.said { display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; max-width: min(100%, 38rem); }
+.said--me { align-self: flex-end; align-items: flex-end; max-width: 82%; }
+.said.is-new { animation: put 0.45s var(--out); }
+.bubble {
+  max-width: 100%; padding: 0.7rem 1rem; border-radius: 16px 16px 16px 4px;
+  background: var(--paper); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.bubble:lang(ur) { font-family: var(--sign); font-size: 1.12rem; line-height: 1.75; }
+.said--me .bubble { background: var(--green); color: var(--on-green); border-radius: 16px 16px 4px 16px; }
+.said--problem { max-width: 100%; color: var(--error); font-weight: 600; }
+@keyframes put { from { transform: translateY(14px); opacity: 0.3; } }
+
+/* Sources: shelf price tags */
+.sources { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; font-size: 0.875rem; }
+.sources__label { color: var(--muted); }
+.tag {
+  position: relative; padding: 0.22rem 0.7rem 0.22rem 1.7rem; max-width: 100%; overflow-wrap: anywhere;
+  background: var(--mango); color: var(--on-mango); font-weight: 600;
+  clip-path: polygon(0 50%, 13px 0, 100% 0, 100% 100%, 13px 100%);
+}
+.tag::before { content: ""; position: absolute; left: 11px; top: calc(50% - 3.5px); width: 7px; height: 7px; border-radius: 50%; background: var(--wall); }
+.sources--checked { gap: 0 0.5rem; color: var(--muted); }
+.sources--checked .tag { padding: 0; background: none; clip-path: none; color: var(--muted); font-weight: 400; }
+.sources--checked .tag::before { position: static; display: inline-block; margin-inline-end: 0.5rem; width: 5px; height: 5px; background: currentColor; vertical-align: 0.15em; }
+
+/* Ticket slips (parchi) with a stamp */
+.slip-shadow { filter: drop-shadow(0 3px 5px rgb(20 41 31 / 0.22)); max-width: 100%; }
+.slip {
+  display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 1.25rem; align-items: center;
+  padding: 0.85rem 1.1rem 1.35rem; background: var(--slip); color: var(--slip-ink);
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
+}
+.slip__number { font: 800 1.45rem/1.1 var(--sign); font-variant-numeric: tabular-nums; }
+.slip__text { grid-column: 1; overflow-wrap: anywhere; }
+.slip__stamp {
+  grid-column: 2; grid-row: 1 / span 2; padding: 0.3rem 0.7rem 0.15rem; rotate: -7deg; text-align: center;
+  border: 3px double currentColor; border-radius: 6px; font: 800 1rem/1.1 var(--sign); color: var(--stamp);
+  max-width: 8.5rem;
+}
+.is-new .slip__stamp { animation: stamp 0.35s 0.35s var(--out) backwards; }
+@keyframes stamp { from { scale: 1.9; opacity: 0; } }
+.slip { --stamp: #a32413; }
+.slip--in_progress { --stamp: #7a4b00; }
+.slip--waiting_on_customer { --stamp: #1b4f8a; }
+.slip--resolved { --stamp: #0f5b3e; }
+.slip--closed { --stamp: #5c553f; }
+.slip__reply { grid-column: 1 / -1; margin-top: 0.6rem; padding-top: 0.6rem; border-top: 2px dashed var(--slip-line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.slip__reply strong { display: block; font: 700 1rem/1.3 var(--sign); }
+.slip__reply--none { color: #655a35; }
+
+/* The scale that moves while the assistant works */
+.typing { display: flex; align-items: center; gap: 0.7rem; padding: 0.2rem 0.25rem 0.7rem; font-weight: 600; color: var(--muted); }
+.scale { color: var(--ink); flex: none; }
+.scale__pan { fill: var(--mango); }
+.scale__beam { transform-origin: 32px 10px; animation: weigh 1.8s ease-in-out infinite alternate; }
+@keyframes weigh { from { transform: rotate(-11deg); } to { transform: rotate(11deg); } }
+
+/* The till: actions and message box */
+.till { padding: 0 0 max(0.7rem, env(safe-area-inset-bottom)); }
+.till__actions { display: flex; gap: 0.5rem; margin-bottom: 0.55rem; }
+.till__form { display: flex; align-items: flex-end; gap: 0.4rem; padding: 6px; border: 2px solid var(--green); border-radius: 16px; background: var(--paper); }
+.till__form:focus-within { outline: 3px solid var(--mango-deep); outline-offset: 1px; }
+.till__form textarea { flex: 1; min-width: 0; max-height: 9.5rem; padding: 0.6rem 0.7rem; border: 0; outline: 0; resize: none; background: transparent; }
+textarea::placeholder, input::placeholder { color: var(--muted); opacity: 1; }
+.count { min-height: 1.35rem; padding: 0.15rem 0.4rem 0; text-align: end; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.count--warn { color: var(--error); font-weight: 700; }
+
+/* My tickets */
+.tickets { flex: 0 1 25rem; min-width: 0; display: flex; flex-direction: column; min-height: 0; padding-top: 1.25rem; }
+.tickets__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.tickets__head h2 { flex: 1; font: 800 1.6rem/1.2 var(--sign); outline: 0; white-space: nowrap; }
+.tickets__note { margin: 0.4rem 0 0.6rem; color: var(--muted); }
+.tickets__note:empty { display: none; }
+.tickets__list { overflow-y: auto; display: grid; gap: 1rem; padding: 0.6rem 0.35rem 1.5rem; align-content: start; }
+
+/* The closed shutter */
+.shutter { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; overflow: hidden auto; transition: transform 1s cubic-bezier(0.6, 0, 0.25, 1); }
+.shutter.is-open { transform: translateY(-103%); }
+.shutter__door {
+  position: fixed; inset: 0; z-index: -1;
+  background: repeating-linear-gradient(180deg, var(--slat-light) 0 2px, var(--slat) 2px 18px, var(--slat-dark) 18px 22px);
+  border-bottom: 14px solid #0b1712;
+}
+.shutter__board {
+  padding: 1.1rem 1rem 0.6rem; background: var(--green); color: var(--mango); text-align: center;
+  font: 800 clamp(2.8rem, 11vw, 5.4rem)/0.95 var(--sign); letter-spacing: -0.02em;
+}
+.shutter .awning { --w: 46px; height: 62px; }
+.hung { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; padding: 0 1rem 1.5rem; }
+.hung__strings { width: min(15rem, 55vw); height: 42px; border: solid var(--ink); border-width: 0 3px; }
+.hung__sign {
+  width: 100%; max-width: 24.5rem; padding: 1.5rem 1.6rem 1.6rem; border-radius: 14px;
+  background: var(--paper); box-shadow: 0 14px 30px rgb(10 30 20 / 0.35); transform-origin: 50% -42px;
+}
+.hung__sign h1 { font: 800 1.9rem/1.1 var(--sign); text-wrap: balance; }
+.hung__lead { margin: 0.25rem 0 1.1rem; color: var(--muted); }
+.field { margin-bottom: 0.9rem; }
+.field label { display: block; margin-bottom: 0.25rem; font-weight: 600; }
+.field input { width: 100%; min-height: 48px; padding: 0.5rem 0.85rem; border: 2px solid var(--line); border-radius: 10px; background: var(--wall); font-size: 1.1rem; }
+.digits { letter-spacing: 0.45em; font-variant-numeric: tabular-nums; }
+.hung__error { color: var(--error); font-weight: 600; }
+.hung__error:not(:empty) { margin-bottom: 0.8rem; }
+.hung__sign.is-wrong { animation: swing 0.7s var(--out); }
+@keyframes swing { 20% { transform: rotate(2.6deg); } 45% { transform: rotate(-1.9deg); } 70% { transform: rotate(1deg); } }
+.goods { display: block; flex: none; width: min(100%, 720px); margin: auto auto 0; padding: 0 1rem; }
+
+@media (max-width: 899px) {
+  .is-tickets .chat { display: none; }
+  .tickets { flex: 1 1 100%; }
+}
+@media (min-width: 900px) { #close-tickets { display: none; } }
+@media (max-width: 560px) {
+  .signboard { gap: 0.4rem; padding: 0.55rem 0.8rem 0.35rem; }
+  .signboard__name { font-size: 1.35rem; }
+  .signboard__customer { visibility: hidden; }
+  .signboard__nav { gap: 0.1rem; }
+  .sign-button { padding-inline: 0.6rem; font-size: 1rem; }
+  .shop .awning { --w: 24px; height: 28px; }
+  .counter { padding: 0 0.8rem; }
+  .said--me { max-width: 90%; }
+  .till__actions .button { flex: 1; padding-inline: 0.5rem; }
+  .shutter__board { padding-top: 0.8rem; }
+  .shutter .awning { --w: 36px; height: 46px; }
+  .hung__strings { height: 26px; }
+  .hung__sign { padding: 1.2rem 1.15rem 1.25rem; }
+  .shutter .goods { padding: 0 0.5rem; }
+}
+@media (max-height: 700px) { .shop .goods, .shutter .goods { display: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

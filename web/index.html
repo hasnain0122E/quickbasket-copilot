@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0f5b3e">
+  <title>QuickBasket Help</title>
+  <link rel="icon" href="data:,">
+  <link rel="preload" href="/static/fonts/baloo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/logic.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <noscript><p class="noscript">Please turn on JavaScript to chat with QuickBasket.</p></noscript>
+
+  <!-- The shop: chat and tickets -->
+  <div id="shop" class="shop" hidden>
+    <header class="signboard">
+      <p class="signboard__name">QuickBasket</p>
+      <p class="signboard__customer"><span id="customer-name"></span></p>
+      <nav class="signboard__nav" aria-label="Your account">
+        <button id="tickets-button" class="sign-button" type="button" aria-expanded="false" aria-controls="tickets">My tickets</button>
+        <button id="logout" class="sign-button" type="button">Log out</button>
+      </nav>
+    </header>
+    <div class="awning" aria-hidden="true"></div>
+
+    <main class="counter">
+      <section class="chat" aria-labelledby="chat-title">
+        <h1 id="chat-title" class="sr-only">Chat with QuickBasket</h1>
+        <div id="messages" class="messages" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation" tabindex="0"></div>
+
+        <p id="typing" class="typing" role="status" hidden>
+          <svg class="scale" viewBox="0 0 64 44" width="64" height="44" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M32 8v30M22 40h20"/>
+            <g class="scale__beam">
+              <path d="M10 10h44"/>
+              <path d="M10 10 4 24h12zM54 10l-6 14h12z"/>
+              <path class="scale__pan" d="M3 24h14a7 6 0 0 1-14 0zM47 24h14a7 6 0 0 1-14 0z"/>
+            </g>
+            <circle cx="32" cy="8" r="3"/>
+          </svg>
+          <span id="typing-text"></span>
+        </p>
+
+        <div class="till">
+          <div class="till__actions">
+            <button id="person-button" class="button button--mango" type="button">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg>
+              Talk to a person
+            </button>
+            <button id="new-chat" class="button button--quiet" type="button">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              New chat
+            </button>
+          </div>
+          <form id="chat-form" class="till__form" autocomplete="off">
+            <label class="sr-only" for="message-input">Your message</label>
+            <textarea id="message-input" rows="1" dir="auto" placeholder="English, اردو, Roman Urdu" aria-describedby="char-count"></textarea>
+            <button id="send-button" class="button button--green" type="submit" disabled>
+              Send
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M12.5 6l6 6-6 6"/></svg>
+            </button>
+          </form>
+          <p id="char-count" class="count"></p>
+        </div>
+      </section>
+
+      <section id="tickets" class="tickets" aria-labelledby="tickets-title" hidden>
+        <div class="tickets__head">
+          <h2 id="tickets-title" tabindex="-1">My tickets</h2>
+          <button id="refresh-tickets" class="button button--quiet" type="button">Refresh</button>
+          <button id="close-tickets" class="button button--quiet" type="button" aria-label="Back to the chat">Back</button>
+        </div>
+        <p id="tickets-note" class="tickets__note" role="status"></p>
+        <ul id="ticket-list" class="tickets__list"></ul>
+      </section>
+    </main>
+  </div>
+
+  <!-- The closed shutter: login -->
+  <div id="shutter" class="shutter" hidden>
+    <div class="shutter__door" aria-hidden="true"></div>
+    <div class="shutter__top" aria-hidden="true">
+      <div class="shutter__board">QuickBasket</div>
+      <div class="awning"></div>
+    </div>
+    <main class="hung">
+      <div class="hung__strings" aria-hidden="true"></div>
+      <form id="login-form" class="hung__sign" novalidate autocomplete="off">
+        <h1>Knock, and we open</h1>
+        <p class="hung__lead">Ask about your orders, refunds and deliveries.</p>
+        <div class="field">
+          <label for="customer-id">Customer ID</label>
+          <input id="customer-id" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="20" placeholder="C-" aria-describedby="login-error">
+        </div>
+        <div class="field">
+          <label for="last4">Last 4 digits of your phone number</label>
+          <input id="last4" class="digits" type="text" inputmode="numeric" autocomplete="off" maxlength="4" aria-describedby="login-error">
+        </div>
+        <p id="login-error" class="hung__error" role="alert"></p>
+        <button id="login-button" class="button button--mango button--wide" type="submit">Log in</button>
+      </form>
+    </main>
+    <!-- What the shop sells, in front of the shutter -->
+    <svg class="goods" viewBox="0 0 720 150" aria-hidden="true" focusable="false">
+      <g stroke="#14291f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+        <!-- rice -->
+        <path fill="#fff6d9" d="M22 146 14 62q14-10 10-24h72q-4 14 10 24l-8 84z"/>
+        <path fill="none" d="M26 48h68"/>
+        <path fill="#c4301c" d="M32 80h56v34H32z"/>
+        <path fill="none" stroke="#fff6d9" d="M60 108V88m0 8c-6 0-9-3-9-7m9 13c6 0 9-3 9-7m-9 13c-6 0-9-3-9-7"/>
+        <!-- milk -->
+        <path fill="#ffffff" d="M134 146V74l12-20h36l12 20v72z"/>
+        <path fill="#2b7bb9" d="M134 98h60v28h-60z"/>
+        <path fill="none" d="M134 74h60M146 54V42h36v12"/>
+        <!-- tomatoes -->
+        <g fill="#d9402a"><circle cx="246" cy="92" r="17"/><circle cx="280" cy="86" r="18"/><circle cx="314" cy="92" r="17"/><circle cx="263" cy="72" r="16"/><circle cx="297" cy="70" r="16"/></g>
+        <path fill="none" stroke="#0f5b3e" d="m257 60 6 5 7-5m21-2 6 5 7-5"/>
+        <path fill="#c98a45" d="M220 98h120v48H220z"/>
+        <path fill="none" d="M220 114h120M220 130h120M236 98v48M324 98v48"/>
+        <!-- eggs -->
+        <g fill="#f3d9b8"><ellipse cx="386" cy="112" rx="13" ry="17"/><ellipse cx="414" cy="112" rx="13" ry="17"/><ellipse cx="442" cy="112" rx="13" ry="17"/><ellipse cx="470" cy="112" rx="13" ry="17"/></g>
+        <path fill="#8fa77f" d="M366 116h124l-8 30H374z"/>
+        <path fill="none" d="M398 118v26M428 118v26M458 118v26"/>
+        <!-- kettle -->
+        <path fill="#f7b32b" d="M528 146q-10-46 12-64h50q22 18 12 64z"/>
+        <path fill="none" d="M540 82q25-22 50 0M565 70v-8"/>
+        <path fill="none" stroke-width="7" d="M604 92q28 6 14 40"/>
+        <path fill="#f7b32b" d="m530 100-20-12-4 10 20 20z"/>
+        <!-- bananas -->
+        <path fill="#f9cf3f" d="M644 82q-4 54 54 58 8 0 6-8-38-10-46-54zM656 78q8 44 48 46 8-1 5-9-32-6-40-40z"/>
+        <path fill="#14291f" d="m642 82 2-14 22-2 4 12z"/>
+      </g>
+    </svg>
+  </div>
+</body>
+</html>
