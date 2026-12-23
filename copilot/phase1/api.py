@@ -18,7 +18,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel, Field, model_validator
 
 from copilot.agent import build_agent
-from copilot.config import ConfigError, get_model, staff_token
+from copilot.config import ConfigError, db_path, get_model, staff_token
 from copilot.logs import summarize_logs
 from copilot.service import (
     ChatService,
@@ -132,7 +132,7 @@ def create_app(
 ) -> FastAPI:
     """Make a service with its own store, agent, chats and staff token (B23)."""
     chat_model = model if model is not None else get_model()
-    the_store = store if store is not None else Store()
+    the_store = store if store is not None else Store(db_path=db_path())  # X3
     path = str(log_path)
     checkpointer = InMemorySaver()
     agent = build_agent(chat_model, the_store, checkpointer, log_path=path)

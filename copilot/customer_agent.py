@@ -46,9 +46,10 @@ from copilot.guardrails import (
     ReplyingModelCallLimit,
 )
 from copilot.logs import log_event
+from copilot.safety import check_input
 from copilot.store import SUMMARY_MAX, Store, normalize_order_id, normalize_reason
 from copilot.tickets import TicketDesk, detect_handover
-from copilot.triage import fallback_triage
+from copilot.triage import fallback_triage, triage_message
 
 # A4: the assistant has exactly these 8 tools.
 CUSTOMER_TOOL_NAMES = [
@@ -130,15 +131,32 @@ def _customer_of(thread_id: str | None) -> str:
 class Handover:
     """Makes tickets for our team and logs them (T4, T12). Shared by tools and backend."""
 
-    def __init__(self, desk: TicketDesk, customers: Customers, log_path: str) -> None:
+    def __init__(
+        self,
+        desk: TicketDesk,
+        customers: Customers,
+        log_path: str,
+        model: BaseChatModel | None = None,
+    ) -> None:
         self._desk = desk
         self._customers = customers
         self._log_path = log_path
+        self._model = model
 
     def open(
-        self, customer_id: str, thread_id: str | None, reason: str, summary: str, **details: Any
+        self,
+        customer_id: str,
+        thread_id: str | None,
+        reason: str,
+        summary: str,
+        message: str | None = None,
+        use_ai: bool = True,
+        **details: Any,
     ) -> dict[str, Any]:
-        """Make a ticket or find the open one. Returns the desk's answer."""
+        """Make a ticket or find the open one. Returns the desk's answer.
+
+        A new ticket is triaged by the customer's message (T6).
+        """
         made = self._desk.create(customer_id, reason, summary, **details)
         if made["ok"]:
             ticket_id = made["ticket_id"]
@@ -149,12 +167,40 @@ class Handover:
                     ticket_id=ticket_id, status=made["status"],
                 )  # fmt: skip
             else:
+                self._triage(customer_id, thread_id, ticket_id, message, summary, use_ai)
                 ticket = self._desk.get(ticket_id) or {}
                 self._log(
                     "ticket_created", customer_id, thread_id,
                     ticket_id=ticket_id, reason=reason, priority=ticket.get("priority"),
                 )  # fmt: skip
         return made
+
+    def _triage(
+        self,
+        customer_id: str,
+        thread_id: str | None,
+        ticket_id: str,
+        message: str | None,
+        summary: str,
+        use_ai: bool,
+    ) -> None:
+        """T6: sort a new ticket. It is already saved, so an error here never loses it."""
+        try:
+            # A blocked message is never sent to the AI (G1, G2): only the Python rules sort it.
+            allowed = message is not None and check_input(message) is None
+            if use_ai and allowed and self._model is not None:
+                result = triage_message(message, self._model)
+                language = f"{result.language}, "
+            else:
+                result, language = fallback_triage(message or summary), ""
+            person = "yes" if result.needs_human else "no"
+            note = f"Triage: {language}needs a human: {person}. {result.summary}"
+            self._desk.sort(ticket_id, result.category, result.priority, note)
+        except Exception as error:
+            self._log(
+                "error", customer_id, thread_id, level="ERROR",
+                where="triage", error=f"{type(error).__name__}: {error}",
+            )  # fmt: skip
 
     def open_for_message(
         self, customer_id: str, thread_id: str | None, message: str
@@ -168,16 +214,29 @@ class Handover:
             thread_id,
             reason,
             message[:SUMMARY_MAX],
+            message=message,
             order_id=self.own_order_in(customer_id, message),
             chat_summary=message,
         )
 
     def open_for_failure(
-        self, customer_id: str, thread_id: str | None, where: str
+        self,
+        customer_id: str,
+        thread_id: str | None,
+        where: str,
+        message: str | None = None,
+        use_ai: bool = True,
     ) -> dict[str, str] | None:
-        """A11: make a tool_error ticket. A broken desk must not break the apology."""
+        """A11: make a tool_error ticket. A broken desk must not break the apology.
+
+        use_ai is False when the AI model itself has just failed.
+        """
         try:
-            return ticket_of(self.open(customer_id, thread_id, "tool_error", f"Failed: {where}"))
+            made = self.open(
+                customer_id, thread_id, "tool_error", f"Failed: {where}",
+                message=message, use_ai=use_ai,
+            )  # fmt: skip
+            return ticket_of(made)
         except Exception as error:
             self._log(
                 "error", customer_id, thread_id, level="ERROR",
@@ -223,6 +282,11 @@ def _customer_messages(messages: list[AnyMessage]) -> list[str]:
     return [message.text for message in messages if isinstance(message, HumanMessage)]
 
 
+def _latest(messages: list[AnyMessage]) -> str:
+    """Return the customer's latest message."""
+    return _customer_messages(messages)[-1]
+
+
 def _make_customer_tools(
     store: Store, desk: TicketDesk, search: Any, handover: Handover, log_path: str
 ) -> list[BaseTool]:
@@ -244,7 +308,9 @@ def _make_customer_tools(
         answer = search.search(query)  # K6, K7
         if answer["error"]:  # A11: the help center cannot be reached
             customer_id = runtime.context.customer_id
-            ticket = handover.open_for_failure(customer_id, _thread(runtime), "search_help")
+            ticket = handover.open_for_failure(
+                customer_id, _thread(runtime), "search_help", _latest(runtime.state["messages"])
+            )
             return _as_json({**answer, **(ticket or {})})
         return _as_json(answer)
 
@@ -320,18 +386,20 @@ def _make_customer_tools(
                 return _as_json(
                     {"result": "paid", "refund_id": paid["refund_id"], "amount": paid["amount"]}
                 )
-            item = sku.strip().upper()
-            clean_reason = normalize_reason(reason)
-            made = handover.open(
-                customer_id,
-                thread_id,
-                "refund_review",
-                f"Refund of Rs {amount} for {item} in {own}, reason {clean_reason}",
-                category="refund",
-                order_id=own,
-                chat_summary=_chat_summary(runtime.state["messages"]),
-                refund={"sku": item, "amount": amount, "refund_reason": clean_reason},
-            )
+        # Outside the lock: the triage of the ticket is slow, and nothing is paid here.
+        item = sku.strip().upper()
+        clean_reason = normalize_reason(reason)
+        made = handover.open(
+            customer_id,
+            thread_id,
+            "refund_review",
+            f"Refund of Rs {amount} for {item} in {own}, reason {clean_reason}",
+            message=_latest(runtime.state["messages"]),
+            category="refund",
+            order_id=own,
+            chat_summary=_chat_summary(runtime.state["messages"]),
+            refund={"sku": item, "amount": amount, "refund_reason": clean_reason},
+        )
         ticket = ticket_of(made)
         if ticket is None:
             raise RuntimeError(f"No refund ticket: {made}")  # A11 takes over
@@ -357,7 +425,7 @@ def _make_customer_tools(
         """
         customer_id, thread_id = runtime.context.customer_id, _thread(runtime)
         messages = runtime.state["messages"]
-        latest = _customer_messages(messages)[-1]
+        latest = _latest(messages)
         by_words = detect_handover(latest)
         if by_words is not None:  # T4: the words decide, so there is one ticket and not two
             reason, own = by_words, handover.own_order_in(customer_id, latest)
@@ -368,13 +436,14 @@ def _make_customer_tools(
             own = handover.own_order(customer_id, order_id)
             if own is None:  # A7
                 return _as_json({"ok": False, "error": _no_order(order_id)})
-        else:
-            own = None
+        else:  # T6, R20: the order in the message, only when it is the customer's own
+            own = handover.own_order_in(customer_id, latest)
         made = handover.open(
             customer_id,
             thread_id,
             reason,
             summary.strip()[:SUMMARY_MAX],
+            message=latest,
             order_id=own,
             chat_summary=_chat_summary(messages),
         )
@@ -472,7 +541,9 @@ class CustomerLogMiddleware(AuditLogMiddleware):
             return result
         thread_id = request.runtime.config["configurable"]["thread_id"]
         customer_id = request.runtime.context.customer_id
-        ticket = self._handover.open_for_failure(customer_id, thread_id, result.name or "tool")
+        ticket = self._handover.open_for_failure(
+            customer_id, thread_id, result.name or "tool", _latest(request.state["messages"])
+        )
         told = {"result": "failed", "message": "The tool failed. Apologise.", **(ticket or {})}
         return result.model_copy(update={"content": _as_json(told)})
 
@@ -523,7 +594,7 @@ class ReplyScriptMiddleware(AgentMiddleware):
         self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]
     ) -> ModelResponse:
         """Add one line to the instructions, by the customer's latest message."""
-        latest = _customer_messages(request.messages)[-1]
+        latest = _latest(request.messages)
         rule = URDU_SCRIPT_RULE if _URDU_SCRIPT.search(latest) else ENGLISH_LETTERS_RULE
         old = request.system_message.text if request.system_message else ""
         return handler(request.override(system_message=SystemMessage(f"{old}\n{rule}")))
@@ -541,10 +612,14 @@ def _customer_layers(store: Store, handover: Handover, log_path: str) -> list[Ag
 
 
 def build_customer_middleware(
-    store: Store, desk: TicketDesk, log_path: str, customers: Customers | None = None
+    store: Store,
+    desk: TicketDesk,
+    log_path: str,
+    customers: Customers | None = None,
+    model: BaseChatModel | None = None,
 ) -> list[AgentMiddleware]:
     """The middleware in the order of the plan. No staff approval here (X2)."""
-    return _customer_layers(store, Handover(desk, customers or {}, log_path), log_path)
+    return _customer_layers(store, Handover(desk, customers or {}, log_path, model), log_path)
 
 
 def build_customer_agent(
@@ -557,12 +632,12 @@ def build_customer_agent(
     log_path: str = "logs/copilot.jsonl",
 ) -> Any:
     """Make the customer assistant."""
-    handover = Handover(desk, customers, log_path)
+    handover = Handover(desk, customers, log_path, model)
     return create_agent(
         model,
         tools=_make_customer_tools(store, desk, search, handover, log_path),
         system_prompt=_customer_prompt(store.today),
-        middleware=build_customer_middleware(store, desk, log_path, customers),
+        middleware=build_customer_middleware(store, desk, log_path, customers, model),
         context_schema=CustomerContext,
         checkpointer=checkpointer if checkpointer is not None else InMemorySaver(),  # A6
     )

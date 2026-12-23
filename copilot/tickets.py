@@ -1,17 +1,20 @@
-"""The customer tickets: when to hand over, and the ticket desk (T1, T2, T4, T5, T7, T10).
+"""The customer tickets: when to hand over, the ticket desk and its staff side (T1 to T11).
 
-The desk keeps its tickets in SQLite. Feature 6 adds the staff side.
+The desk keeps its tickets in SQLite. The staff side is only used by the terminal:
+the assistant and the backend never call it (T13).
 """
 
 import re
 import sqlite3
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from copilot.safety import mask_pii
-from copilot.store import SUMMARY_MAX, TICKET_CATEGORIES
+from copilot.store import DB_WAIT_SECONDS, SUMMARY_MAX, TICKET_CATEGORIES, Store
 from copilot.triage import LEGAL_WORDS, PRIORITY_ORDER, SAFETY_WORDS
 
 # T4: why a ticket is made, and its lowest priority.
@@ -27,6 +30,14 @@ REASONS = {
 # T3: every status. The first one is for a new ticket.
 STATUSES = ("open", "in_progress", "waiting_on_customer", "resolved", "closed")
 FINISHED = ("resolved", "closed")  # T7: such a ticket is not used again
+# T3: the changes that are allowed.
+MOVES = {
+    "open": ("in_progress", "waiting_on_customer", "resolved"),
+    "in_progress": ("waiting_on_customer", "resolved"),
+    "waiting_on_customer": ("in_progress", "resolved"),
+    "resolved": ("closed", "in_progress"),
+    "closed": (),
+}
 
 CHAT_SUMMARY_MAX = 500  # T2
 
@@ -98,6 +109,19 @@ def _refused(error: str) -> dict[str, Any]:
     return {"ok": False, "error": error}
 
 
+def _unknown(ticket_id: str) -> dict[str, Any]:
+    return _refused(f"There is no ticket {ticket_id.strip()}.")
+
+
+def _not_allowed(ticket: dict[str, Any], status: str) -> dict[str, Any]:
+    """T3: say why a status cannot be used, and which can."""
+    allowed = ", ".join(MOVES[ticket["status"]]) or "nothing, it is final"
+    return _refused(
+        f"{ticket['ticket_id']} is {ticket['status']} and cannot become {status}. "
+        f"Allowed: {allowed}."
+    )
+
+
 class TicketDesk:
     """The tickets of our customers, saved in one SQLite file (T1)."""
 
@@ -105,7 +129,9 @@ class TicketDesk:
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         # The backend answers in several threads: one connection, used by one at a time.
-        self._database = sqlite3.connect(db_path, check_same_thread=False)
+        self._database = sqlite3.connect(
+            db_path, timeout=DB_WAIT_SECONDS, check_same_thread=False
+        )
         self._database.row_factory = sqlite3.Row
         self._lock = threading.RLock()
         with self._lock, self._database:
@@ -134,7 +160,7 @@ class TicketDesk:
             return _refused(f"The priority {priority!r} is not allowed.")
         wanted = _higher(REASONS[reason], priority or REASONS[reason])  # T4, T6
 
-        with self._lock:  # T7: finding and making is one step, so two requests make one ticket
+        with self._change():  # T7: finding and making is one step, so two requests make one ticket
             ticket = self._find_open(customer_id, reason, order_id)
             if ticket is not None:
                 self._add_to(ticket, reason, clean_summary, wanted, refund)
@@ -171,13 +197,77 @@ class TicketDesk:
 
     def add_note(self, ticket_id: str, text: str) -> dict[str, Any]:
         """Add a line to the internal note, which only staff see."""
-        with self._lock:
+        with self._change():
             ticket = self.get(ticket_id)
             if ticket is None:
-                return _refused(f"There is no ticket {ticket_id}.")
+                return _unknown(ticket_id)
             line = f"[{_now()}] {mask_pii(text)}"
             note = f"{ticket['internal_note']}\n{line}".strip()
             self._update(ticket["ticket_id"], internal_note=note)
+        return {"ok": True}
+
+    def open_tickets(self) -> list[dict[str, Any]]:
+        """Return the tickets that are not finished, urgent first, then oldest first (T11)."""
+        rows = [row for row in self._rows("ORDER BY number") if row["status"] not in FINISHED]
+        # The sort keeps the order of equal priorities, so the oldest stays first.
+        return sorted(rows, key=lambda row: PRIORITY_ORDER.index(row["priority"]), reverse=True)
+
+    def set_status(self, ticket_id: str, status: str) -> dict[str, Any]:
+        """Change the status, only as the table of T3 allows."""
+        wanted = status.strip().lower()
+        if wanted not in STATUSES:
+            return _refused(f"{status!r} is not a status. Use one of: {', '.join(STATUSES)}.")
+        with self._change():
+            ticket = self.get(ticket_id)
+            if ticket is None:
+                return _unknown(ticket_id)
+            if wanted not in MOVES[ticket["status"]]:
+                return _not_allowed(ticket, wanted)
+            if ticket["status"] in FINISHED and wanted not in FINISHED:  # reopened
+                newer = self._find_open(
+                    ticket["customer_id"], ticket["reason"], ticket["order_id"]
+                )
+                if newer is not None:  # T7, spec question 5
+                    return _refused(
+                        f"{newer['ticket_id']} is already open for the same thing. Use that one."
+                    )
+            self._update(ticket["ticket_id"], status=wanted)
+        return {"ok": True}
+
+    def reply(self, ticket_id: str, text: str) -> dict[str, Any]:
+        """Save the staff reply; the ticket now waits for the customer (T11)."""
+        return self._answer(ticket_id, text, "waiting_on_customer")
+
+    def resolve(self, ticket_id: str, text: str) -> dict[str, Any]:
+        """Save the staff reply and resolve the ticket. For decided refunds (T11)."""
+        return self._answer(ticket_id, text, "resolved")
+
+    def sort(self, ticket_id: str, category: str, priority: str, note: str) -> None:
+        """Save the result of triage (T6). It raises the priority and never lowers it."""
+        with self._change():
+            ticket = self.get(ticket_id)
+            if ticket is None:
+                return
+            changes = {"priority": _higher(ticket["priority"], priority)}
+            if ticket["sku"] is None:  # a refund ticket keeps the category "refund"
+                changes["category"] = category
+            self._update(ticket["ticket_id"], **changes)
+            self.add_note(ticket["ticket_id"], note)  # spec question 3
+
+    def _answer(self, ticket_id: str, text: str, status: str) -> dict[str, Any]:
+        """Save a staff reply and the new status in one step."""
+        clean = mask_pii(text).strip()
+        if not clean:
+            return _refused("The reply is empty.")
+        with self._change():
+            ticket = self.get(ticket_id)
+            if ticket is None:
+                return _unknown(ticket_id)
+            if status != ticket["status"] and status not in MOVES[ticket["status"]]:  # T3
+                return _not_allowed(ticket, status)
+            if ticket["staff_reply"]:  # spec question 4
+                self.add_note(ticket["ticket_id"], f"Earlier reply: {ticket['staff_reply']}")
+            self._update(ticket["ticket_id"], staff_reply=clean, status=status)
         return {"ok": True}
 
     def _find_open(
@@ -217,6 +307,17 @@ class TicketDesk:
     def _made(self, ticket_id: str, status: str, existing: bool) -> dict[str, Any]:
         return {"ok": True, "ticket_id": ticket_id, "status": status, "existing": existing}
 
+    @contextmanager
+    def _change(self) -> Iterator[None]:
+        """One change, read and written together, also when another program uses the file."""
+        with self._lock:
+            if self._database.in_transaction:  # a step inside a bigger change
+                yield
+                return
+            with self._database:  # saves at the end, or takes everything back on an error
+                self._database.execute("BEGIN IMMEDIATE")
+                yield
+
     def _rows(self, where: str, *values: Any) -> list[dict[str, Any]]:
         """Read tickets. `where` is always written in this file; values go in as "?"."""
         with self._lock:
@@ -230,7 +331,7 @@ class TicketDesk:
         """Save a new ticket and return its number."""
         names = [name for name in _FIELDS if name in values]
         marks = ", ".join("?" * len(names))
-        with self._lock, self._database:
+        with self._change():
             done = self._database.execute(
                 f"INSERT INTO tickets ({', '.join(names)}) VALUES ({marks})",
                 [values[name] for name in names],
@@ -242,8 +343,48 @@ class TicketDesk:
         """Save changes to a ticket and its updated time."""
         changes["updated_at"] = _now()
         names = [name for name in _FIELDS if name in changes]
-        with self._lock, self._database:
+        with self._change():
             self._database.execute(
                 f"UPDATE tickets SET {', '.join(f'{name} = ?' for name in names)} WHERE number = ?",
                 [*(changes[name] for name in names), int(ticket_id.removeprefix("T-"))],
             )
+
+
+def _refund_ticket(desk: TicketDesk, ticket_id: str) -> dict[str, Any]:
+    """Return {"ok": True, "ticket"} for a refund that waits for staff, else the reason (T11)."""
+    ticket = desk.get(ticket_id)
+    if ticket is None:
+        return _unknown(ticket_id)
+    if ticket["sku"] is None:
+        return _refused(f"{ticket['ticket_id']} has no refund.")
+    if ticket["status"] in FINISHED:
+        return _refused(f"{ticket['ticket_id']} is already {ticket['status']}.")
+    return {"ok": True, "ticket": ticket}
+
+
+def approve_refund_ticket(desk: TicketDesk, store: Store, ticket_id: str) -> dict[str, Any]:
+    """Pay the refund of a ticket after checking every rule again, and resolve it (T11, R14)."""
+    found = _refund_ticket(desk, ticket_id)
+    if not found["ok"]:
+        return found
+    ticket = found["ticket"]
+    paid = store.issue_refund(ticket["order_id"], ticket["sku"], ticket["refund_reason"])  # R14
+    if not paid["ok"]:
+        return paid  # nothing is paid and the ticket stays as it is
+    refund_id, amount = paid["refund_id"], paid["amount"]
+    desk.resolve(
+        ticket["ticket_id"],
+        f"Your refund of Rs {amount:,} is approved. Refund number: {refund_id}.",
+    )
+    return {"ok": True, "refund_id": refund_id, "amount": amount}
+
+
+def reject_refund_ticket(desk: TicketDesk, ticket_id: str, reason: str) -> dict[str, Any]:
+    """Pay nothing, give the customer the reason and resolve the ticket (T11)."""
+    if not reason.strip():
+        return _refused("A reject needs a reason.")
+    found = _refund_ticket(desk, ticket_id)
+    if not found["ok"]:
+        return found
+    text = f"Your refund was not approved. Reason: {reason.strip()}"
+    return desk.resolve(found["ticket"]["ticket_id"], text)

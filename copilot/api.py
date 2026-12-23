@@ -112,7 +112,7 @@ class ChatDesk:
             except Exception as error:  # A11: for example, the AI model cannot be reached
                 self._log_error(customer_id, thread_id, "assistant", error)
                 ticket = by_words or self._handover.open_for_failure(
-                    customer_id, thread_id, "assistant"
+                    customer_id, thread_id, "assistant", message, use_ai=False
                 )
                 answer = {"reply": SORRY_REPLY, "sources": [], "ticket": ticket}
         return _with_tickets(answer, by_words)
@@ -165,15 +165,16 @@ def create_app(
     """Make the backend. Whatever is None is made from the settings."""
     people = customers if customers is not None else load_customers()
     the_desk = desk if desk is not None else TicketDesk(config.db_path())
+    the_model = model if model is not None else config.get_model()
     agent = build_customer_agent(
-        model if model is not None else config.get_model(),
-        store if store is not None else Store(),
+        the_model,
+        store if store is not None else Store(db_path=config.db_path()),  # X3
         the_desk,
         search if search is not None else _help_search(),
         people,
         log_path=log_path,
     )
-    chats = ChatDesk(agent, Handover(the_desk, people, log_path), log_path)
+    chats = ChatDesk(agent, Handover(the_desk, people, log_path, the_model), log_path)
 
     app = FastAPI(title="QuickBasket Customer Assistant")
     app.state.sessions = {}  # A2: token -> customer ID

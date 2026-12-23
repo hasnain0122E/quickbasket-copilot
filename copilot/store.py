@@ -5,6 +5,9 @@ Plain Python only: no model and no AI.
 
 import json
 import re
+import sqlite3
+import threading
+from contextlib import closing
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -57,6 +60,27 @@ TICKET_CATEGORIES = (
 )
 TICKET_PRIORITIES = ("low", "normal", "high", "urgent")
 
+# X3: the tables of a store with a file. The UNIQUE rule is R13: the database itself refuses
+# a second refund of an item, also when two programs pay at the same moment.
+_TABLES = (
+    """CREATE TABLE IF NOT EXISTS refunds (
+        number INTEGER PRIMARY KEY,
+        order_id TEXT NOT NULL,
+        sku TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        amount INTEGER NOT NULL,
+        UNIQUE (order_id, sku)
+    )""",
+    """CREATE TABLE IF NOT EXISTS staff_tickets (
+        number INTEGER PRIMARY KEY,
+        summary TEXT NOT NULL,
+        category TEXT NOT NULL,
+        priority TEXT NOT NULL,
+        order_id TEXT
+    )""",
+)
+DB_WAIT_SECONDS = 30  # how long to wait while another program writes
+
 # R6: a product search gives at most 5 results.
 MAX_PRODUCT_RESULTS = 5
 
@@ -86,6 +110,11 @@ def _refused(message: str) -> dict[str, Any]:
     return {"eligible": False, "amount": 0, "message": message}
 
 
+def _already_refunded(order_id: str, sku: str) -> str:
+    """The message for an item that was refunded before (R13)."""
+    return f"Item {sku} in order {order_id} was already refunded."
+
+
 def mask_phone(phone: str) -> str:
     """Hide a phone number: first 4 digits, a dash, stars, last 2 digits (R3)."""
     # R3: 0300-1234567 shows as 0300-*****67.
@@ -108,11 +137,25 @@ def _read_json(path: Path) -> list[dict[str, Any]]:
         return json.load(file)
 
 
+def _open_database(db_path: str) -> sqlite3.Connection:
+    """Open the SQLite file and make the store's tables when they are missing (X3)."""
+    if db_path != ":memory:":
+        Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+    database = sqlite3.connect(db_path, timeout=DB_WAIT_SECONDS, check_same_thread=False)
+    database.row_factory = sqlite3.Row
+    with database:
+        for table in _TABLES:
+            database.execute(table)
+    return database
+
+
 class Store:
     """The store: orders, products, refunds and tickets. Plain Python, no AI."""
 
-    def __init__(self, data_dir: str = "data", today: str | None = None) -> None:
-        """Load the data once. Refunds and tickets start empty (R18)."""
+    def __init__(
+        self, data_dir: str = "data", today: str | None = None, db_path: str | None = None
+    ) -> None:
+        """Load the data once. Refunds and tickets start empty (R18), or come from a file (X3)."""
         folder = _find_data_dir(data_dir)
         self._orders = {o["order_id"]: o for o in _read_json(folder / "orders.json")}
         self._products = {p["sku"]: p for p in _read_json(folder / "products.json")}
@@ -121,6 +164,9 @@ class Store:
         # R18: each store keeps its own lists. Nothing is shared between stores.
         self._refunds: list[dict[str, Any]] = []
         self._tickets: list[dict[str, Any]] = []
+        # X3: with a file, the two lists above are not used; everything is read from the file.
+        self._database = _open_database(db_path) if db_path is not None else None
+        self._lock = threading.RLock()  # one connection, used by one thread at a time
 
     @property
     def today(self) -> str:
@@ -207,14 +253,14 @@ class Store:
             return _refused(f"Too late: {category} items can be refunded within {limit} day(s), this is day {day}.")
         # R13: each item line can be refunded only once.
         if self._is_refunded(canonical, line["sku"]):
-            return _refused(f"Item {line['sku']} in order {canonical} was already refunded.")
+            return _refused(_already_refunded(canonical, line["sku"]))
         # R12: the amount is quantity x price of that line. The delivery fee is never refunded.
         amount = line["qty"] * line["price"]
         return {"eligible": True, "amount": amount, "message": f"Eligible for a refund of Rs {amount}."}
 
     def _is_refunded(self, order_id: str, sku: str) -> bool:
         """Tell whether this item line already has a refund (R13)."""
-        return any(r["order_id"] == order_id and r["sku"] == sku for r in self._refunds)
+        return any(r["order_id"] == order_id and r["sku"] == sku for r in self.list_refunds())
 
     def issue_refund(self, order_id: str, sku: str, reason: str) -> dict[str, Any]:
         """Pay a refund after checking every refund rule again (R14)."""
@@ -226,20 +272,21 @@ class Store:
         # The check passed, so these values are valid.
         canonical = normalize_order_id(order_id)
         clean_reason = normalize_reason(reason)
-        refund = {
-            # R14: numbers are RF-0001, RF-0002 and so on.
-            "refund_id": f"RF-{len(self._refunds) + 1:04d}",
+        values = {
             "order_id": canonical,
             "sku": sku.strip().upper(),
             "reason": clean_reason,
             "amount": check["amount"],
         }
-        self._refunds.append(refund)
-        return {"ok": True, "refund_id": refund["refund_id"], "amount": refund["amount"]}
+        try:
+            number = self._save("refunds", self._refunds, "refund_id", "RF", values)
+        except sqlite3.IntegrityError:  # R13: another program paid it after our check
+            return {"ok": False, "error": _already_refunded(values["order_id"], values["sku"])}
+        return {"ok": True, "refund_id": number, "amount": values["amount"]}
 
     def list_refunds(self) -> list[dict[str, Any]]:
         """Give a copy of the refunds paid by this store (R14)."""
-        return [dict(refund) for refund in self._refunds]
+        return self._saved("refunds", self._refunds, "refund_id", "RF")
 
     def create_ticket(
         self, summary: str, category: str, priority: str, order_id: str | None = None
@@ -264,17 +311,47 @@ class Store:
             canonical = normalize_order_id(order_id)
             if canonical is None or canonical not in self._orders:
                 return {"ok": False, "error": f"Order {order_id!r} was not found."}
-        ticket = {
-            # R17: numbers are T-0001, T-0002 and so on; refused attempts never get here.
-            "ticket_id": f"T-{len(self._tickets) + 1:04d}",
+        values = {
             "summary": clean_summary,
             "category": clean_category,
             "priority": clean_priority,
             "order_id": canonical,
         }
-        self._tickets.append(ticket)
-        return {"ok": True, "ticket_id": ticket["ticket_id"]}
+        # R17: refused attempts never get here, so they use no number.
+        number = self._save("staff_tickets", self._tickets, "ticket_id", "T", values)
+        return {"ok": True, "ticket_id": number}
 
     def list_tickets(self) -> list[dict[str, Any]]:
         """Give a copy of the tickets created in this store (R17, R18)."""
-        return [dict(ticket) for ticket in self._tickets]
+        return self._saved("staff_tickets", self._tickets, "ticket_id", "T")
+
+    def _save(
+        self, table: str, rows: list[dict[str, Any]], key: str, prefix: str, values: dict[str, Any]
+    ) -> str:
+        """Add a record to the file, or to the list in memory. Returns RF-0001, T-0001 (R14, R17)."""
+        if self._database is None:
+            number = f"{prefix}-{len(rows) + 1:04d}"
+            rows.append({key: number, **values})
+            return number
+        names, marks = ", ".join(values), ", ".join("?" * len(values))
+        with self._lock, self._database:  # X3: saved completely or not at all
+            done = self._database.execute(
+                f"INSERT INTO {table} ({names}) VALUES ({marks})", list(values.values())
+            )
+        return f"{prefix}-{done.lastrowid:04d}"
+
+    def _saved(
+        self, table: str, rows: list[dict[str, Any]], key: str, prefix: str
+    ) -> list[dict[str, Any]]:
+        """Give a copy of the records, from the file (X3) or from the list in memory (R18)."""
+        if self._database is None:
+            return [dict(row) for row in rows]
+        with self._lock, closing(self._database.cursor()) as cursor:
+            found = cursor.execute(f"SELECT * FROM {table} ORDER BY number").fetchall()
+        return [
+            {
+                key: f"{prefix}-{row['number']:04d}",
+                **{name: row[name] for name in row.keys() if name != "number"},
+            }
+            for row in found
+        ]
