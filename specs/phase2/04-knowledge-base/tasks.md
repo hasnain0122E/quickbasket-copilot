@@ -12,7 +12,7 @@
 ### Code (green)
 - [x] 4 (K1, K2): `load_help_pages` and `split_pages` | Files: copilot/knowledge.py | Done when: the K1 and K2 tests pass
 - [x] 5 (K3 to K5, S-a): the settings and `build_index` | Files: copilot/config.py, copilot/knowledge.py, .env.example | Done when: the S-a, K4 and K5-a to K5-e tests pass
-- [ ] 6 (K6 to K8, G13): `HelpSearch` | Files: copilot/knowledge.py | Done when: the K3, K6, K7, K8 and G13 tests pass
+- [x] 6 (K6 to K8, G13): `HelpSearch` | Files: copilot/knowledge.py | Done when: the K3, K6, K7, K8 and G13 tests pass
 - [ ] 7 (K5-f, K5-g): the `rebuild-index` command | Files: copilot/cli.py, README.md, AGENTS.md | Done when: its tests pass
 
 ### With the real model

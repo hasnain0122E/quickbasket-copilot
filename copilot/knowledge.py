@@ -21,6 +21,8 @@ SOURCE_SEPARATOR = " › "
 COLLECTION = "quickbasket_help"
 MAX_CHECKS = 60  # K5: wait at most 60 seconds for the new chunks
 CHECK_SECONDS = 1.0
+MAX_RESULTS = 3  # K6
+UNREACHABLE = "The help center cannot be reached right now."  # K8
 
 
 class HelpIndexError(RuntimeError):
@@ -128,3 +130,58 @@ def _wait_until_stored(index: Any, expected: int) -> None:
         if stored >= expected:
             return
     raise HelpIndexError(f"Pinecone shows only {stored} of {expected} chunks. Run it again.")
+
+
+class HelpSearch:
+    """Searches the help center (K6 to K8)."""
+
+    def __init__(
+        self,
+        client: Any,
+        embeddings: Embeddings,
+        collection: str = COLLECTION,
+        min_score: float = 0.6,
+    ) -> None:
+        self._client = client
+        self._embeddings = embeddings
+        self._name = _index_name(collection)
+        self._min_score = min_score
+        self._store: Any = None  # K8: connected at the first search, not at the start
+
+    def search(self, query: str) -> dict[str, Any]:
+        """Return {"found", "results", "error"} with the 3 best chunks, best first."""
+        if not query.strip():
+            return _answer([])
+        try:
+            matches = self._connect().similarity_search_with_score(query, k=MAX_RESULTS)
+        except Exception:  # K8: whatever broke, the customer gets a clear sentence
+            self._store = None  # the next search connects again
+            return _answer([], error=UNREACHABLE)
+        matches.sort(key=lambda match: match[1], reverse=True)  # K6
+        if not matches or matches[0][1] < self._min_score:  # K7
+            return _answer([])
+        return _answer([_result(chunk, score) for chunk, score in matches])
+
+    def _connect(self) -> Any:
+        """Return the vector store, connecting when needed."""
+        if self._store is None:
+            from langchain_pinecone import PineconeVectorStore
+
+            index = self._client.Index(self._name)
+            self._store = PineconeVectorStore(index=index, embedding=self._embeddings)
+        return self._store
+
+
+def _result(chunk: Document, score: float) -> dict[str, Any]:
+    """Return one search result (K6)."""
+    return {
+        "text": chunk.page_content,
+        "source": chunk.metadata["source"],
+        "file": chunk.metadata["file"],
+        "score": float(score),
+    }
+
+
+def _answer(results: list[dict[str, Any]], error: str | None = None) -> dict[str, Any]:
+    """Return the search answer. No results means not found (K7)."""
+    return {"found": bool(results), "results": results, "error": error}
