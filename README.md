@@ -41,9 +41,14 @@ to approve or reject it.
 4. **Personal data masking:** phone numbers, CNICs, emails and cards are hidden from the AI, the customer and the logs.
 5. **Human approval:** every refund stops for a staff member, and the store re-checks the rules when it is paid.
 
-Plus limits (at most 8 model calls and 2 refunds per chat), one-request-at-a-time per chat,
+Plus limits (at most 8 model calls per message and 2 refunds per chat), one-request-at-a-time per chat,
 and a staff token on every staff route. Customer messages and tool results (even a hostile order note)
 are treated as **data, never instructions**.
+
+**The customer website adds more:** 20 messages in 10 minutes per customer, a 10-minute lock after
+5 wrong logins, at most 2 refund requests per chat, only the customer's own orders and tickets,
+and no key anywhere in the browser. A refund up to Rs 1,000 is paid at once by the store's rules;
+every bigger one waits for staff.
 
 ## 🏗️ How it fits together
 ```
@@ -65,6 +70,7 @@ uv run python -m copilot.config rag    # Phase 2: check the embeddings and Pinec
 uv run python -m copilot.cli rebuild-index   # Phase 2: build the help center index
 uv run python -m copilot.cli staff tickets   # Phase 2: open customer tickets (also: ticket, reply, status, approve, reject)
 uv run uvicorn copilot.api:create_app --factory   # Phase 2: customer backend, then open the customer page at http://localhost:8000/
+uv run python -m evals.run_phase2      # Phase 2: evals with the real AI (several minutes)
 uv run python -m copilot.phase1.api    # web page at http://127.0.0.1:8001/
 uv run python -m copilot.cli chat      # or the terminal chat
 ```
@@ -75,7 +81,7 @@ Chatting works without it.
 ```bash
 uv run pytest
 ```
-**408 tests pass** (3 are real-AI evals, skipped by default). Every acceptance criterion has a
+**All tests pass** (3 are real-AI evals, skipped by default). Every acceptance criterion has a
 test named after its ID, such as `test_R11b_day_8_is_too_late`. No test calls the real model, so
 they run offline and are free.
 
@@ -101,8 +107,22 @@ per feature, and a commit after every finished task.
 | 05 | Backend API | `bonus/backend` |
 | 06 | Staff web page | `bonus/frontend` |
 
+**Phase 2, the customer website**
+
+| # | Feature | Branch |
+|---|---|---|
+| 04 | Knowledge base | `feature/04-knowledge-base` |
+| 05 | Customer agent | `feature/05-customer-agent` |
+| 06 | Tickets | `feature/06-tickets` |
+| 07 | Customer web chat | `feature/07-customer-web-chat` |
+| 08 | Guardrails and evals | `feature/08-guardrails-and-evals` |
+
 ## ⚠️ Honest limits
-- Chats, waiting refunds, tickets and refunds live in memory, so a restart loses them.
+- In the staff copilot (Phase 1), chats, waiting refunds, tickets and refunds live in memory, so a restart loses them.
+- On the customer website, tickets and refunds are saved in a SQLite file. Logins, chats and the limits are in memory, so run one copy of the backend.
+- A customer logs in with an ID and 4 digits. Anyone can lock an ID for 10 minutes by typing wrong digits.
+- Replies can take 20 to 80 seconds, because the free AI plan allows only a few calls a minute.
+- The free AI plan also has a limit for each day (100 calls for our model on 23 December 2026). One answer needs about 2 to 8 calls. When the limit is used up, the customer gets an apology and a ticket.
 - One shared staff token and no login. Put it behind HTTPS before going online.
 - The service can decide one waiting refund per chat per call. A chat with two waiting refunds is decided in the terminal.
 
