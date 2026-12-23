@@ -59,8 +59,9 @@ so they can never behave differently.
 ## 🚀 Run it
 ```bash
 uv sync                      # install
-copy .env.example .env       # then fill in GROQ_API_KEY, MODEL and STAFF_TOKEN
+copy .env.example .env       # then fill in GROQ_API_KEY, MODEL, STAFF_TOKEN and PINECONE_API_KEY
 uv run python -m copilot.config        # check the key and model
+uv run python -m copilot.config rag    # Phase 2: check the embeddings and Pinecone
 uv run python -m copilot.phase1.api    # web page at http://127.0.0.1:8001/
 uv run python -m copilot.cli chat      # or the terminal chat
 ```

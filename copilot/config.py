@@ -5,17 +5,28 @@ chat model. Every other file gets the model passed in, so tests can use the
 fake model from tests/fakes.py.
 
 This project runs on Groq: MODEL looks like "groq:MODEL-NAME" and the key is
-GROQ_API_KEY.
+GROQ_API_KEY. Phase 2 adds embeddings that run on this computer (FastEmbed) and
+the vector database (Pinecone). Their packages are imported only when they are
+used, so Phase 1 commands stay fast.
 """
+
+from __future__ import annotations
 
 import os
 import sys
+from collections.abc import Iterable
 from datetime import date
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from dotenv import load_dotenv
 from langchain.chat_models import init_chat_model
+from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import BaseChatModel
 from langchain_core.rate_limiters import InMemoryRateLimiter
+
+if TYPE_CHECKING:
+    from pinecone import Pinecone
 
 # S3: read .env once, when the module is imported. Values that are already set
 # in the environment win, so tests can control settings with monkeypatch.
@@ -27,6 +38,14 @@ STAFF_TOKEN_SETTING = "STAFF_TOKEN"
 DEFAULT_STORE_TODAY = "2026-12-21"
 DEFAULT_REQUESTS_PER_MINUTE = 6.0
 MAX_RETRIES = 3
+
+# Phase 2
+PINECONE_KEY_SETTING = "PINECONE_API_KEY"
+EMBEDDING_PREFIX = "fastembed:"
+E5_SMALL = "intfloat/multilingual-e5-small"
+E5_SMALL_SIZE = 384
+E5_SMALL_SOURCE = "Xenova/multilingual-e5-small"  # the same model, ready for FastEmbed
+E5_SMALL_FILE = "onnx/model_quantized.onnx"  # 118 MB instead of 470 MB
 
 
 class ConfigError(RuntimeError):
@@ -52,8 +71,9 @@ def store_today() -> str:
 
 def secret_values() -> list[str]:
     """Return the secret settings that are set, so the logs can remove them (L4)."""
-    secrets_set = [_setting(API_KEY_SETTING), _setting(STAFF_TOKEN_SETTING)]
-    # L4, B18: the API key and the staff token are never logged
+    names = (API_KEY_SETTING, STAFF_TOKEN_SETTING, PINECONE_KEY_SETTING)
+    secrets_set = [_setting(name) for name in names]
+    # L4, B18, G18: the API keys and the staff token are never logged
     return [value for value in secrets_set if value]
 
 
@@ -116,8 +136,136 @@ def get_model() -> BaseChatModel:
     )
 
 
-def main() -> int:
-    """S5: make one real call to the model and print the reply."""
+class LocalEmbeddings(Embeddings):
+    """Embeddings from a free model that runs on this computer with FastEmbed (P3).
+
+    The model is loaded, and downloaded the first time, when it is first used.
+    """
+
+    def __init__(self, model_name: str, size: int) -> None:
+        self.model_name = model_name
+        self.size = size
+        self._model: Any = None
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        """Return one vector for each help page text."""
+        return self._embed("passage: ", texts)
+
+    def embed_query(self, text: str) -> list[float]:
+        """Return the vector of one question."""
+        return self._embed("query: ", [text])[0]
+
+    def _embed(self, prefix: str, texts: Iterable[str]) -> list[list[float]]:
+        """Embed the texts. Only E5 models need the prefix in front of each text."""
+        if self._model is None:
+            self._model = _load_text_model(self.model_name)
+        start = prefix if "e5" in self.model_name.lower() else ""
+        vectors = [
+            [float(number) for number in vector]
+            for vector in self._model.embed([start + text for text in texts])
+        ]
+        for vector in vectors:
+            if len(vector) != self.size:
+                raise ConfigError(
+                    f"EMBEDDING_DIM is {self.size}, but {self.model_name} gives "
+                    f"{len(vector)} numbers. Fix it in .env."
+                )
+        return vectors
+
+
+def _load_text_model(name: str) -> Any:
+    """Load a FastEmbed model. E5 small is not in FastEmbed's own list, so add it."""
+    from fastembed import TextEmbedding
+    from fastembed.common.model_description import ModelSource, PoolingType
+
+    known = {model["model"].lower() for model in TextEmbedding.list_supported_models()}
+    if name.lower() == E5_SMALL and E5_SMALL not in known:
+        TextEmbedding.add_custom_model(
+            model=E5_SMALL,
+            pooling=PoolingType.MEAN,
+            normalization=True,
+            sources=ModelSource(hf=E5_SMALL_SOURCE),
+            dim=E5_SMALL_SIZE,
+            model_file=E5_SMALL_FILE,
+        )
+    elif name.lower() not in known:
+        raise ConfigError(f"EMBEDDING_MODEL: FastEmbed does not know {name!r}. Fix it in .env.")
+    # FastEmbed's own default is a temporary folder, which can be emptied at any time
+    folder = _setting("FASTEMBED_CACHE_PATH") or str(Path.home() / ".cache" / "fastembed")
+    return TextEmbedding(model_name=name, cache_dir=folder)
+
+
+def _embedding_size() -> int:
+    """Return EMBEDDING_DIM as a whole number above 0."""
+    value = _setting("EMBEDDING_DIM")
+    if not value.isdecimal() or int(value) == 0:
+        raise ConfigError(
+            f"EMBEDDING_DIM must be a whole number above 0, like 384, not {value!r}. "
+            "Fix it in .env."
+        )
+    return int(value)
+
+
+def get_embeddings() -> Embeddings:
+    """Return the embedding model named in EMBEDDING_MODEL (P3).
+
+    Nothing is loaded yet. Raises ConfigError when a setting is missing or wrong.
+    """
+    value = _setting("EMBEDDING_MODEL")
+    name = value.removeprefix(EMBEDDING_PREFIX)
+    if not name or name == value:
+        raise ConfigError(
+            f"EMBEDDING_MODEL must look like {EMBEDDING_PREFIX}{E5_SMALL}, not {value!r}. "
+            "Fix it in .env."
+        )
+    return LocalEmbeddings(name, _embedding_size())
+
+
+def get_vector_client() -> Pinecone:
+    """Return the Pinecone client (P3). Making it does not use the network."""
+    api_key = _setting(PINECONE_KEY_SETTING)
+    if not api_key:
+        raise ConfigError(
+            f"{PINECONE_KEY_SETTING} is missing. Add your free key from app.pinecone.io to .env."
+        )
+    from pinecone import Pinecone
+
+    return Pinecone(api_key=api_key)
+
+
+def check_rag() -> int:
+    """P3: embed one text, call Pinecone once and print the result."""
+    try:
+        embeddings = get_embeddings()
+        client = get_vector_client()
+    except ConfigError as error:
+        print(f"Setup problem: {error}", file=sys.stderr)
+        return 1
+    step = "The embedding model"
+    try:
+        vector = embeddings.embed_query("How much is the delivery fee?")
+        print(f"Embedding length: {len(vector)}")
+        step = "Pinecone"
+        client.list_indexes()
+    except ConfigError as error:
+        print(f"Setup problem: {error}", file=sys.stderr)
+        return 1
+    except Exception as error:
+        # G18: only the kind of error, because its text could hold the key
+        print(
+            f"{step} did not work ({type(error).__name__}). Check your internet and .env.",
+            file=sys.stderr,
+        )
+        return 1
+    print("Pinecone OK")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """S5: make one real call to the model and print the reply. With "rag": check P3."""
+    arguments = sys.argv[1:] if argv is None else argv
+    if arguments[:1] == ["rag"]:
+        return check_rag()
     try:
         model = get_model()
     except ConfigError as error:
