@@ -1,4 +1,4 @@
-"""The staff terminal: `chat`, `logs`, `logs --last N` and `triage "message"` (R27, L8)."""
+"""The staff terminal: `chat`, `logs`, `triage`, `rebuild-index` and `staff` (R27, L8, T11)."""
 
 import argparse
 import sys
@@ -170,6 +170,90 @@ def _rebuild_index(client: Any, embeddings: Embeddings | None, output_fn: Show) 
     return 0
 
 
+def _ticket_line(ticket: dict[str, Any]) -> str:
+    """One ticket on one line of the list (T11)."""
+    return (
+        f"{ticket['ticket_id']}  {ticket['priority']:<6}  {ticket['status']:<19}  "
+        f"{ticket['reason']:<15}  {ticket['order_id'] or '-':<7}  {ticket['summary']}"
+    )
+
+
+def _show_ticket(ticket: dict[str, Any], output_fn: Show) -> None:
+    """Every field of one ticket (T11)."""
+    for name, value in ticket.items():
+        output_fn(f"{name}: {'-' if value in (None, '') else value}")
+
+
+def _run_staff(
+    args: argparse.Namespace, desk: Any, store: Store | None, output_fn: Show, log_path: str
+) -> int:
+    """Run one staff command on the customer tickets (T11). Gives 1 when it is refused."""
+    # imported here, so the Phase 1 commands do not load it
+    from copilot.customer_agent import log_customer_event
+    from copilot.tickets import TicketDesk, approve_refund_ticket, reject_refund_ticket
+
+    desk = desk if desk is not None else TicketDesk(db_path())
+    if args.action == "tickets":
+        waiting = desk.open_tickets()
+        for row in waiting:
+            output_fn(_ticket_line(row))
+        if not waiting:
+            output_fn("No open tickets.")
+        return 0
+    if args.action == "ticket":
+        ticket = desk.get(args.ticket_id)
+        if ticket is None:
+            output_fn(f"Not done: There is no ticket {args.ticket_id}.")
+            return 1
+        _show_ticket(ticket, output_fn)
+        return 0
+
+    if args.action == "reply":
+        done = desk.reply(args.ticket_id, args.text)
+    elif args.action == "status":
+        done = desk.set_status(args.ticket_id, args.status)
+    elif args.action == "approve":
+        the_store = store if store is not None else Store(db_path=db_path())
+        done = approve_refund_ticket(desk, the_store, args.ticket_id)
+    else:
+        done = reject_refund_ticket(desk, args.ticket_id, args.reason)
+    if not done["ok"]:
+        output_fn(f"Not done: {done['error']}")
+        return 1
+    ticket = desk.get(args.ticket_id)
+    number, customer_id = ticket["ticket_id"], ticket["customer_id"]
+    if "refund_id" in done:
+        log_customer_event(
+            log_path, "refund_paid", customer_id,
+            refund_id=done["refund_id"], amount=done["amount"],
+        )  # fmt: skip
+        output_fn(f"Paid Rs {done['amount']:,}. Refund number: {done['refund_id']}.")
+    # T12: only the number and the status, never the text of a reply
+    log_customer_event(
+        log_path, "ticket_updated", customer_id, ticket_id=number, status=ticket["status"]
+    )
+    output_fn(f"{number} is now {ticket['status']}.")
+    return 0
+
+
+def _add_staff_commands(commands: Any) -> None:
+    """The words of the staff commands (T11)."""
+    staff = commands.add_parser("staff", help="work on the customer tickets")
+    actions = staff.add_subparsers(dest="action", required=True)
+    actions.add_parser("tickets", help="list the open tickets, urgent first")
+    for name, extra, about in (
+        ("ticket", None, "show one ticket"),
+        ("reply", "text", "answer the customer"),
+        ("status", "status", "change the status"),
+        ("approve", None, "pay the refund of a ticket"),
+        ("reject", "reason", "refuse the refund of a ticket"),
+    ):
+        action = actions.add_parser(name, help=about)
+        action.add_argument("ticket_id", help="for example T-0001")
+        if extra is not None:
+            action.add_argument(extra)
+
+
 def _parse(argv: list[str] | None) -> argparse.Namespace:
     """Read the command words."""
     parser = argparse.ArgumentParser(prog="python -m copilot.cli")
@@ -180,6 +264,7 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     triage = commands.add_parser("triage", help="sort one customer message")
     triage.add_argument("message", help="the customer message")
     commands.add_parser("rebuild-index", help="build the help center index again")
+    _add_staff_commands(commands)
     return parser.parse_args(argv)
 
 
@@ -190,6 +275,7 @@ def main(
     store: Store | None = None,
     client: Any = None,
     embeddings: Embeddings | None = None,
+    desk: Any = None,
     input_fn: Ask = input,
     output_fn: Show = print,
     log_path: str = DEFAULT_LOG_PATH,
@@ -201,6 +287,8 @@ def main(
         return 0
     if args.command == "rebuild-index":  # K5: needs no chat model
         return _rebuild_index(client, embeddings, output_fn)
+    if args.command == "staff":  # T11: needs no chat model
+        return _run_staff(args, desk, store, output_fn, log_path)
     try:
         # R29: the model comes from the settings unless one is passed in.
         chat_model = model if model is not None else get_model()
