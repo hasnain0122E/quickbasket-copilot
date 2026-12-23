@@ -21,8 +21,8 @@ The AI only talks and chooses tools; Python code does the real work and checks e
 - Check the model and key: `uv run python -m copilot.config`
 - Run tests: `uv run pytest`
 - Run the app: `uv run python -m copilot.cli chat` (also `logs`, `logs --last 20`, `triage "message"`)
-- Run the web service: `uv run python -m copilot.api` (needs `STAFF_TOKEN` in `.env` for the staff routes)
-- Open the staff page: start the web service, then go to `http://127.0.0.1:8000/` (page files are in `copilot/web/`; the staff token is typed on the page, never stored on disk)
+- Run the staff web service: `uv run python -m copilot.phase1.api` (needs `STAFF_TOKEN` in `.env` for the staff routes)
+- Open the staff page: start the web service, then go to `http://127.0.0.1:8001/` (page files are in `copilot/phase1/web/`; the staff token is typed on the page, never stored on disk)
 
 ## 4. How we work
 - Before any task, read this file, then the feature's `spec.md`, `plan.md` and `tasks.md`.
@@ -108,3 +108,4 @@ Phase 2 adds a customer assistant on the website. All rules above still apply. F
 13. **Use the Phase 2 contract exactly.** File names, function names, tools, endpoints and log events are in TECH-REQUIREMENTS-PHASE-2.md, sections 2 to 6. The lead's hidden tests use them.
 14. **Build in order.** Setup first, then Features 4, 5, 6, 7, 8, each on its own branch with spec, plan and tasks first. No bonus work until Features 4 to 8 are merged.
 15. **Models for both phases.** Chat uses Groq. Embeddings use a free, open source model that runs locally through `fastembed`, named by `EMBEDDING_MODEL`. This project does not use Gemini, so where the Phase 2 documents name it, this rule applies.
+16. **Where files go.** Shared code and every contract file sit directly in `copilot/`. The Phase 1 staff service and page are in `copilot/phase1/`; the customer backend is `copilot/api.py` and its page is in `web/`. Specs are in `specs/phase1/` and `specs/phase2/`. New tests go in `tests/phase2/`; Phase 1 tests and `tests/fakes.py` stay in `tests/`.

@@ -1,6 +1,6 @@
 /* QuickBasket staff page: connects logic.js to the screen and to the service.
  *
- * Rules kept here (specs/06-frontend): all text goes in with textContent and never as
+ * Rules kept here (specs/phase1/06-frontend): all text goes in with textContent and never as
  * page code (F9); the staff token stays in memory and in this tab's session storage and is
  * sent only in a header (F18); every failure becomes a short sentence (F25).
  */

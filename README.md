@@ -61,7 +61,7 @@ so they can never behave differently.
 uv sync                      # install
 copy .env.example .env       # then fill in GROQ_API_KEY, MODEL and STAFF_TOKEN
 uv run python -m copilot.config        # check the key and model
-uv run python -m copilot.api           # web page at http://127.0.0.1:8000/
+uv run python -m copilot.phase1.api    # web page at http://127.0.0.1:8001/
 uv run python -m copilot.cli chat      # or the terminal chat
 ```
 Type your `STAFF_TOKEN` in the **Staff area** of the page to approve refunds and see the lists.
@@ -103,7 +103,7 @@ per feature, and a commit after every finished task.
 - The service can decide one waiting refund per chat per call. A chat with two waiting refunds is decided in the terminal.
 
 ## 📁 Folders
-`copilot/` app code · `copilot/web/` the staff page · `tests/` pytest · `evals/` eval cases and results ·
+`copilot/` app code · `copilot/phase1/` the staff service and page · `tests/` pytest · `evals/` eval cases and results ·
 `data/` made-up orders and products · `specs/` the spec, plan and tasks of every feature
 
 ---

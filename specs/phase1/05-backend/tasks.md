@@ -1,6 +1,6 @@
 # Tasks: Backend service (bonus)
 
-- Plan: specs/05-backend/plan.md
+- Plan: specs/phase1/05-backend/plan.md
 
 > Each task takes 30 minutes or less. Write tests before code. Tick [x] only when the check passes.
 

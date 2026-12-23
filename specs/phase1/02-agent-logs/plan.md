@@ -1,6 +1,6 @@
 # Plan: Support chat agent and logs
 
-- Spec: specs/02-agent-logs/spec.md
+- Spec: specs/phase1/02-agent-logs/spec.md
 
 > A plan says HOW. Do not add new rules here. If a rule is missing, add it to the spec first.
 

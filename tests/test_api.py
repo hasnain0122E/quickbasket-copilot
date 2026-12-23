@@ -217,7 +217,7 @@ def make_api(tmp_path: Path, store: Any, monkeypatch: pytest.MonkeyPatch) -> Any
         with_store: Any = None,
         name: str = "api",
     ) -> Api:
-        from copilot.api import create_app
+        from copilot.phase1.api import create_app
 
         model = replies if isinstance(replies, BaseChatModel) else FakeChatModel(
             responses=list(replies or [])

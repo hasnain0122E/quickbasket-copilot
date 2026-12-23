@@ -1,6 +1,6 @@
 # Tasks: Store tools and privacy
 
-- Plan: specs/01-store-tools/plan.md
+- Plan: specs/phase1/01-store-tools/plan.md
 
 > Each task takes 30 minutes or less. Write tests before code. Tick [x] only when the check passes.
 

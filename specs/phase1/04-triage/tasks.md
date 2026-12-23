@@ -1,6 +1,6 @@
 # Tasks: Ticket triage
 
-- Plan: specs/04-triage/plan.md
+- Plan: specs/phase1/04-triage/plan.md
 
 > Each task takes 30 minutes or less. Write tests before code. Tick [x] only when the check passes.
 

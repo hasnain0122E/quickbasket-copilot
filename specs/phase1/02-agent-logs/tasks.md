@@ -1,6 +1,6 @@
 # Tasks: Support chat agent and logs
 
-- Plan: specs/02-agent-logs/plan.md
+- Plan: specs/phase1/02-agent-logs/plan.md
 
 > Each task takes 30 minutes or less. Write tests before code. Tick [x] only when the check passes.
 

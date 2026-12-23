@@ -13,7 +13,7 @@ import pytest
 
 from tests.fakes import FakeChatModel
 
-WEB = Path(__file__).resolve().parent.parent / "copilot" / "web"
+WEB = Path(__file__).resolve().parent.parent / "copilot" / "phase1" / "web"
 FILES = ("index.html", "styles.css", "logic.js", "app.js")
 TOKEN = "test-staff-token"
 DANGEROUS = ("innerHTML", "outerHTML", "insertAdjacentHTML", "eval(", "document.write", "new Function")
@@ -24,7 +24,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     """A test client for the service with a fake model."""
     from fastapi.testclient import TestClient
 
-    from copilot.api import create_app
+    from copilot.phase1.api import create_app
     from copilot.store import Store
 
     monkeypatch.setenv("STAFF_TOKEN", TOKEN)

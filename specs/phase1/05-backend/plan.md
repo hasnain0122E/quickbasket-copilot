@@ -1,6 +1,6 @@
 # Plan: Backend service (bonus)
 
-- Spec: specs/05-backend/spec.md
+- Spec: specs/phase1/05-backend/spec.md
 
 > A plan says HOW. Do not add new rules here. If a rule is missing, add it to the spec first.
 

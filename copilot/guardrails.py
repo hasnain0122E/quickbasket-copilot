@@ -1,6 +1,6 @@
 """Guardrails around the agent: input check, strikes, leak check, privacy and limits.
 
-The rules are G1 to G9 in specs/03-guardrails/spec.md.
+The rules are G1 to G9 in specs/phase1/03-guardrails/spec.md.
 """
 
 from collections.abc import Callable
