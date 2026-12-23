@@ -1,7 +1,7 @@
 # Spec: Phase 2 setup
 
 - Feature: 00 Phase 2 setup (P1 to P7)
-- Status: Draft
+- Status: Done
 
 > A spec says WHAT and WHY. The names here are part of the contract in TECH-REQUIREMENTS-PHASE-2.md.
 

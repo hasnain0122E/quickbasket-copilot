@@ -35,5 +35,5 @@ One test per criterion in `tests/phase2/test_setup.py`, named after its ID, such
 
 ## 7. Risks
 - The fake database could differ from the real one. It is used through LangChain's real `PineconeVectorStore`, and Feature 4 runs the real one in its evals.
-- E5 scores are usually high even for unrelated texts, so `MIN_SCORE=0.6` may never say "not found". Feature 4 must tune it with the evals.
+- E5 scores are high even for unrelated texts: in a first try "Do you have a shop in Lahore?" scored 0.85 against a delivery text, and good answers scored 0.85 to 0.89. So `MIN_SCORE=0.6` will never say "not found". Feature 4 must tune it with the evals, and a cutoff alone may not be enough.
 - A new Pinecone index needs a moment before new data can be searched. Feature 4 must wait for it.
