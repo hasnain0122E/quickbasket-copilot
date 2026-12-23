@@ -11,7 +11,7 @@
 - [x] 4 (A1, A2, A8 to A12, T9): the backend | Files: tests/phase2/test_api.py | Done when: red because `copilot.api` is missing
 
 ### Code (green)
-- [ ] 5 (T4, T5, T7, T10): `detect_handover` and the first part of `TicketDesk` | Files: copilot/tickets.py | Done when: test_tickets.py passes
+- [x] 5 (T4, T5, T7, T10): `detect_handover` and the first part of `TicketDesk` | Files: copilot/tickets.py | Done when: test_tickets.py passes
 - [ ] 6 (A1, A3, A4, A7, T8): customers, login check and tools | Files: copilot/customer_agent.py | Done when: the task 2 tests pass
 - [ ] 7 (A5, A6, A9, A11, G-a, T4-c, T4-d): instructions, middleware and `chat_once` | Files: copilot/customer_agent.py, copilot/guardrails.py | Done when: test_customer_agent.py passes and all Phase 1 tests still pass
 - [ ] 8 (A1, A2, A8 to A12, T9): settings and the backend | Files: copilot/config.py, copilot/api.py | Done when: test_api.py passes
