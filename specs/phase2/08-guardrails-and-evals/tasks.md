@@ -5,7 +5,7 @@
 > Write tests before code. Tick [x] only when the check passes. Commit after every task.
 
 ### Tests first (red)
-- [ ] 1 (G15, G16): message limit and login lock | Files: tests/phase2/test_limits.py | Done when: red because nothing is limited
+- [x] 1 (G15, G16): message limit and login lock | Files: tests/phase2/test_limits.py | Done when: red because nothing is limited
 - [ ] 2 (G6, G13, G14, G17, G18): refund limit and safety | Files: tests/phase2/test_safety_phase2.py, tests/phase2/test_customer_agent.py | Done when: G6-a and G17 are red (G13, G14 and G18 may already pass: they protect what is true today)
 - [ ] 3 (E-a to E-c): the eval program | Files: tests/phase2/test_evals_phase2.py | Done when: red because E2 and E3 are missing
 
