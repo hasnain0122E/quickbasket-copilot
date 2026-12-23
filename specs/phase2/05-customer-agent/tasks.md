@@ -17,5 +17,5 @@
 - [x] 8 (A1, A2, A8 to A12, T9): settings and the backend | Files: copilot/config.py, copilot/api.py | Done when: test_api.py passes
 
 ### With the real AI
-- [ ] 9 (A5-b): start the backend, log in as C-101 and ask the 3 questions, one help question and one order question | Files: spec.md (the result) | Done when: nothing is made up and the result is in spec section 7
-- [ ] Last (docs): README and AGENTS.md, all tests, spec status Done | Done when: all tests are green and Phase 1 is unchanged
+- [x] 9 (A5-b): start the backend, log in as C-101 and ask the 3 questions, one help question and one order question | Files: spec.md (the result) | Done when: nothing is made up and the result is in spec section 7
+- [x] Last (docs): README and AGENTS.md, all tests, spec status Done | Done when: all tests are green and Phase 1 is unchanged

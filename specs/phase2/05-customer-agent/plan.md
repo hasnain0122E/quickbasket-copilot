@@ -39,7 +39,7 @@ Sessions: a dict `token -> customer_id` in `app.state`, in memory.
 - **Broken parts (A11):** the middleware catches a broken tool and a help center error, makes the `tool_error` ticket and tells the AI to apologise. If the model itself fails, the backend writes the apology.
 - **Chat summary on a ticket:** the last customer messages, masked, at most 500 characters. No extra AI call.
 
-**Middleware order:** customer log, privacy (G7), model call limit (G9), guardrails (G1 to G6). The same as Phase 1 without staff approval (X2). The order is tested.
+**Middleware order:** customer log, privacy (G7), model call limit (G9), guardrails (G1 to G6), reply script (A5-c). The same as Phase 1 without staff approval (X2), plus the last one, which adds one line to the instructions of each model call. The order is tested.
 
 ## 5. Screens
 None. FastAPI's test page is at `http://localhost:8000/docs`.

@@ -5,6 +5,7 @@ runtime.context, which only chat_once sets. No model is created here.
 """
 
 import json
+import re
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -13,11 +14,22 @@ from secrets import compare_digest
 from typing import Any
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import AgentMiddleware, AgentState, hook_config
+from langchain.agents.middleware import (
+    AgentMiddleware,
+    ModelRequest,
+    ModelResponse,
+    hook_config,
+)
 from langchain.tools import ToolRuntime, tool
 from langchain.tools.tool_node import ToolCallRequest
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
+from langchain_core.messages import (
+    AIMessage,
+    AnyMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolMessage,
+)
 from langchain_core.tools import BaseTool
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
@@ -47,6 +59,13 @@ CUSTOMER_TOOL_NAMES = [
 AUTO_REFUND_MAX = 1000  # T8, X2: up to this amount (in Rs) a refund is paid at once
 AI_REASONS = ("not_found", "asked_for_human", "safety", "legal")  # T4: what the AI may choose
 CHAT_SUMMARY_MESSAGES = 5  # T2: how many of the last customer messages go on a ticket
+# A5: added to the instructions of each model call.
+URDU_SCRIPT_RULE = "The customer's latest message is in Urdu script. Reply in Urdu script."
+ENGLISH_LETTERS_RULE = (
+    "The customer's latest message is in English letters. Reply in the same language, English or "
+    "Roman Urdu, in English letters only. Never use Urdu script."
+)
+_URDU_SCRIPT = re.compile(r"[\u0600-\u06FF]")
 SORRY_REPLY = "Sorry, something went wrong on our side and I could not finish this."  # A11
 
 Customers = dict[str, dict[str, Any]]
@@ -220,7 +239,7 @@ def _make_customer_tools(
         Use it for every question about how QuickBasket works.
 
         Args:
-            query: The customer's question in a few words.
+            query: The customer's full question, in their own words and language.
         """
         answer = search.search(query)  # K6, K7
         if answer["error"]:  # A11: the help center cannot be reached
@@ -383,7 +402,10 @@ def _customer_prompt(today: str) -> str:
 Karachi. You talk to one logged-in customer. Today is {today}.
 
 Help questions (delivery, payment, refund rules, warranty, account, contact):
-- Answer them only from search_help results, never from your own knowledge.
+- Answer them only from search_help results, never from your own knowledge. Search with the
+  customer's full question in their own words, not with a few keywords.
+- When a question in Urdu or Roman Urdu is not found, search once more with the full question
+  translated into English, before you say that it is not found.
 - Before you answer, check that the results really answer the question that was asked. Results
   can be about something similar. If the exact answer is not written in them, treat it as not
   found. Example: a page about cancelling orders does not say if orders can be picked up.
@@ -396,6 +418,9 @@ Orders, products and refunds:
 - When the customer does not give an order ID, use get_my_orders.
 - Use check_refund before you promise a refund, and request_refund only when the customer wants
   it. Then say what the tool answered: paid, sent to our team as a ticket, or refused and why.
+- A refund that went to our team is not approved yet. Say that our team will check it and decide.
+  Never say or suggest that it will be paid.
+- Say how long a refund takes only when search_help gives it.
 - Spoiled, sour or gone bad means the reason is expired. Leaking, broken or crushed means damaged.
 - Never promise or guess when an order will arrive.
 
@@ -406,8 +431,10 @@ Tickets:
 - If a tool fails, apologise and say that our team will look at it.
 
 How to talk:
-- Reply in the customer's language: English, Urdu or Roman Urdu. Go by their latest message.
-  Roman Urdu is Urdu in English letters, and is answered in English letters.
+- Reply in the customer's language: English, Urdu or Roman Urdu. Go by their latest message,
+  never by the language of the help pages or tool results.
+  Roman Urdu is Urdu in English letters, like "Mera parcel kab aayega?", and must be answered
+  in Roman Urdu, not in English.
 - Be short and friendly. Talk only about QuickBasket.
 - Never talk about other customers, their orders or their tickets.
 
@@ -489,6 +516,19 @@ def _show_flag_ticket(update: dict[str, Any] | None) -> dict[str, Any] | None:
     return update
 
 
+class ReplyScriptMiddleware(AgentMiddleware):
+    """Tell the AI which script to reply in (A5). Python looks, because the AI mixed them up."""
+
+    def wrap_model_call(
+        self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]
+    ) -> ModelResponse:
+        """Add one line to the instructions, by the customer's latest message."""
+        latest = _customer_messages(request.messages)[-1]
+        rule = URDU_SCRIPT_RULE if _URDU_SCRIPT.search(latest) else ENGLISH_LETTERS_RULE
+        old = request.system_message.text if request.system_message else ""
+        return handler(request.override(system_message=SystemMessage(f"{old}\n{rule}")))
+
+
 def _customer_layers(store: Store, handover: Handover, log_path: str) -> list[AgentMiddleware]:
     audit = CustomerLogMiddleware(log_path, handover)
     return [
@@ -496,6 +536,7 @@ def _customer_layers(store: Store, handover: Handover, log_path: str) -> list[Ag
         PrivacyMiddleware(),  # G7
         ReplyingModelCallLimit(),  # G9
         CustomerGuardrailMiddleware(store, audit.log, handover),  # G1 to G4, G6
+        ReplyScriptMiddleware(),  # A5
     ]
 
 

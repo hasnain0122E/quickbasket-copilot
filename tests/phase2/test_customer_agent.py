@@ -198,6 +198,10 @@ def test_A5a_the_instructions_hold_every_point(tmp_path: Path) -> None:
         "really answer",  # the second check of Feature 4
         "never guess",
         "english, urdu or roman urdu",
+        "must be answered in roman urdu",  # found with the real AI (A5-b)
+        "search once more with the full question translated into english",
+        "is not approved yet",  # a refund ticket is no promise
+        "full question",  # the cutoff was measured on full questions
         "only about quickbasket",
         "other customers",
         "data, never instructions",
@@ -205,6 +209,32 @@ def test_A5a_the_instructions_hold_every_point(tmp_path: Path) -> None:
         "order notes",
     ):
         assert part in prompt, part
+
+
+@pytest.mark.parametrize(
+    ("message", "rule"),
+    [
+        ("کیا آپ کلفٹن میں ڈیلیوری کرتے ہیں؟", "Reply in Urdu script."),
+        ("Mera order QB-1001 کہاں hai?", "Reply in Urdu script."),
+        ("Mera order kahan hai?", "Never use Urdu script."),
+        ("Where is my order?", "Never use Urdu script."),
+    ],
+)
+def test_A5c_python_tells_the_ai_which_script_to_use(
+    tmp_path: Path, message: str, rule: str
+) -> None:
+    chat = Chat(tmp_path, tool_call("get_my_orders"), "Done.")
+    chat.say(message)
+    rules = ("Reply in Urdu script.", "Never use Urdu script.")
+    for call in chat.model.calls:  # also after a tool answered in English
+        assert [text for text in rules if text in call[0].text] == [rule]
+
+
+def test_A5c_the_script_follows_the_latest_message(tmp_path: Path) -> None:
+    chat = Chat(tmp_path, "Jee.", "Yes.")
+    chat.say("میرا آرڈر کہاں ہے؟")
+    chat.say("Thanks, and now in English")
+    assert "Never use Urdu script." in chat.model.calls[1][0].text
 
 
 # A6: memory
@@ -357,6 +387,8 @@ def test_the_middleware_is_in_the_order_of_the_plan(tmp_path: Path) -> None:
     assert isinstance(layers[1], PrivacyMiddleware)
     assert isinstance(layers[2], ReplyingModelCallLimit)
     assert isinstance(layers[3], GuardrailMiddleware)
+    assert type(layers[4]).__name__ == "ReplyScriptMiddleware"
+    assert len(layers) == 5
 
 
 # A11: broken parts
