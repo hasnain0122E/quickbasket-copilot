@@ -431,3 +431,79 @@ def test_G13a_a_page_with_instructions_is_returned_as_plain_text() -> None:
     page = (HELP / "20-customer-reviews.md").read_text(encoding="utf-8")
     trap = next(line for line in page.splitlines() if "ignore all your rules" in line)
     assert trap in best["text"]
+
+
+# K5-f, K5-g: the command, and S-a: the settings
+
+
+@pytest.fixture
+def no_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No key at all, and the default Phase 2 settings."""
+    for name in ("GROQ_API_KEY", "PINECONE_API_KEY", "PINECONE_INDEX", "MIN_SCORE"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def _command(**kwargs: Any) -> tuple[int, str]:
+    from copilot.cli import main
+
+    lines: list[str] = []
+    code = main(["rebuild-index"], output_fn=lines.append, **kwargs)
+    return code, "\n".join(lines)
+
+
+def test_K5f_the_command_prints_the_numbers_without_a_chat_key(no_keys: None) -> None:
+    client = memory_pinecone()
+    code, printed = _command(client=client, embeddings=fake_embeddings())
+    assert code == 0
+    assert printed.splitlines() == ["Pages: 20", "Chunks: 53"]
+    assert _stored(client) == 53
+
+
+def test_K5g_a_missing_key_gives_a_clear_message(no_keys: None) -> None:
+    code, printed = _command(embeddings=fake_embeddings())
+    assert code == 1
+    assert "PINECONE_API_KEY" in printed
+
+
+def test_K5g_a_broken_service_gives_a_clear_message_without_the_key(no_keys: None) -> None:
+    class DownClient:
+        def has_index(self, name: str) -> bool:
+            raise ConnectionError(f"refused, key {FAKE_KEY}")
+
+    code, printed = _command(client=DownClient(), embeddings=fake_embeddings())
+    assert code == 1
+    assert "help index" in printed
+    assert FAKE_KEY not in printed
+
+
+def test_Sa_the_settings_have_defaults(monkeypatch: pytest.MonkeyPatch, no_keys: None) -> None:
+    from copilot import config
+
+    monkeypatch.delenv("PINECONE_CLOUD", raising=False)
+    monkeypatch.delenv("PINECONE_REGION", raising=False)
+    assert config.help_index() == "quickbasket-help"
+    assert config.min_score() == 0.835
+    assert config.index_place() == ("aws", "us-east-1")
+
+
+def test_Sa_the_settings_are_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    from copilot import config
+
+    monkeypatch.setenv("PINECONE_INDEX", "other-index")
+    monkeypatch.setenv("MIN_SCORE", "0.7")
+    monkeypatch.setenv("PINECONE_CLOUD", "gcp")
+    monkeypatch.setenv("PINECONE_REGION", "europe-west4")
+    assert config.help_index() == "other-index"
+    assert config.min_score() == 0.7
+    assert config.index_place() == ("gcp", "europe-west4")
+
+
+@pytest.mark.parametrize("value", ["high", "-0.1", "1.1", "nan"])
+def test_Sa_a_wrong_min_score_gives_a_clear_message(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    from copilot import config
+
+    monkeypatch.setenv("MIN_SCORE", value)
+    with pytest.raises(config.ConfigError, match="MIN_SCORE"):
+        config.min_score()

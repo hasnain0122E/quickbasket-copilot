@@ -7,7 +7,7 @@
 ### Tests first (red)
 - [x] 1 (K1, K2): tests for loading and splitting | Files: tests/phase2/test_knowledge.py | Done when: the K1 and K2 tests are red because `copilot.knowledge` is missing
 - [x] 2 (K3 to K8, G13): tests for building and searching | Files: tests/phase2/test_knowledge.py | Done when: they are red for the same reason
-- [ ] 3 (K5-f, K5-g, S-a): tests for the command and the settings | Files: tests/phase2/test_knowledge.py | Done when: they are red
+- [x] 3 (K5-f, K5-g, S-a): tests for the command and the settings | Files: tests/phase2/test_knowledge.py | Done when: they are red
 
 ### Code (green)
 - [ ] 4 (K1, K2): `load_help_pages` and `split_pages` | Files: copilot/knowledge.py | Done when: the K1 and K2 tests pass
