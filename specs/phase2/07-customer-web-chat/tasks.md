@@ -5,7 +5,7 @@
 > Write tests before code. Tick [x] only when the check passes. Commit after every task.
 
 ### Tests first (red)
-- [ ] 1 (W1, W2, W3, W4, W5, W7): the page's logic | Files: tests/phase2/test_web_chat_logic.py, tests/phase2/js/run_logic.js | Done when: red because `web/logic.js` is missing
+- [x] 1 (W1, W2, W3, W4, W5, W7): the page's logic | Files: tests/phase2/test_web_chat_logic.py, tests/phase2/js/run_logic.js | Done when: red because `web/logic.js` is missing
 - [ ] 2 (W8): serving, headers, safety and structure of the page | Files: tests/phase2/test_web_chat.py | Done when: red because the page is missing
 - [ ] 3 (W6): "Talk to a person" and the last messages on the ticket | Files: tests/phase2/test_web_chat.py | Done when: W6-b is red (W6-c may already pass: it protects what is true today)
 
