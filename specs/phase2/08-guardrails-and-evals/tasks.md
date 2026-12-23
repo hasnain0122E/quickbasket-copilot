@@ -12,7 +12,7 @@
 ### Code (green)
 - [x] 4 (G15, G16): limits in the backend | Files: copilot/api.py, copilot/config.py | Done when: test_limits.py passes
 - [x] 5 (G6, G17): refund limit and leak check | Files: copilot/guardrails.py, copilot/customer_agent.py | Done when: test_safety_phase2.py and all Phase 1 tests pass
-- [ ] 6 (E2, E3): the eval program | Files: evals/run_phase2.py | Done when: test_evals_phase2.py passes
+- [x] 6 (E2, E3): the eval program | Files: evals/run_phase2.py | Done when: test_evals_phase2.py passes
 
 ### With the real AI
 - [ ] 7 (E1, E2, E3): run all evals, read every reply | Files: evals/results_phase2.md, spec.md (the result) | Done when: E1 is at least 17, E2 at least 9 and E3 is 10
