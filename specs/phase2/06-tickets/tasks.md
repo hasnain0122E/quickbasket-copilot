@@ -13,7 +13,7 @@
 ### Code (green)
 - [x] 5 (X3, R13): the store with a file, used by all three programs | Files: copilot/store.py, copilot/api.py, copilot/cli.py, copilot/phase1/api.py | Done when: test_store_db.py passes and all Phase 1 tests still pass
 - [x] 6 (T3, T11): the staff side of the desk | Files: copilot/tickets.py | Done when: the task 2 tests pass
-- [ ] 7 (T6): triage in the handover | Files: copilot/customer_agent.py, copilot/tickets.py, copilot/api.py | Done when: the task 3 tests and all Feature 5 tests pass
+- [x] 7 (T6): triage in the handover | Files: copilot/customer_agent.py, copilot/tickets.py, copilot/api.py | Done when: the task 3 tests and all Feature 5 tests pass
 - [ ] 8 (T11 to T13): the staff commands | Files: copilot/cli.py | Done when: the task 4 tests pass
 
 ### With the real AI
