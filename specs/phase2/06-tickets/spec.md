@@ -1,7 +1,7 @@
 # Spec: Tickets, handover and staff desk
 
 - Feature: 06 Tickets, handover and staff desk (T1 to T13, X3, X4)
-- Status: Checked
+- Status: Done
 
 > A spec says WHAT and WHY. The names here are part of the contract in TECH-REQUIREMENTS-PHASE-2.md.
 
@@ -116,6 +116,12 @@ T2 (fields), T4 and T5 (when to hand over), T7 (one open ticket), T8 (refunds), 
 | 3 | T6 also gives a language, "needs a human" and a summary, but T2 has no fields for them. | Write them in the internal note, which only staff see | Yes, approved (23 December 2026) |
 | 4 | Staff reply twice. A ticket has one staff reply. | The customer sees the newest one. The older one goes to the internal note | Yes, approved (23 December 2026) |
 | 5 | A resolved ticket is reopened, but the customer already has a newer open ticket about the same thing (T7 allows only one). | Refuse, and name the open ticket | Yes, approved (23 December 2026) |
+
+**Result with the real AI (T6, T11, 23 December 2026).** With a temporary database file:
+- C-108 asked for a refund of the blender (Rs 12,500): nothing was paid and T-0001 was made. Staff approved it in the terminal: RF-0001 was paid. A second approve was refused.
+- After a restart of the backend, C-108 saw the resolved ticket with the refund number, and the item could not be refunded again.
+- A Roman Urdu complaint was triaged as `complaint`, high, `roman_urdu`, with order QB-1001.
+- The two replies took 52 and 30 seconds, because of the limit of 6 Groq calls a minute.
 
 ## 8. Change log
 - v1 (23 December 2026): first version
