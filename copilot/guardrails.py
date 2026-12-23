@@ -59,14 +59,24 @@ class GuardrailMiddleware(AgentMiddleware):
         self._store = store
         self._log = log
 
-    def _strike(self, state: GuardrailState, thread_id: str | None) -> dict[str, Any]:
+    def _make_flag_ticket(self, runtime: Runtime) -> dict[str, Any]:
+        """Make the ticket for a flagged chat (G4). The customer assistant has its own."""
+        return self._store.create_ticket("Chat blocked 3 times", "other", "high")
+
+    def _flag_extras(self, ticket: dict[str, Any]) -> dict[str, Any]:
+        """More to remember about the ticket. Nothing here; the customer assistant shows it."""
+        return {}
+
+    def _strike(self, state: GuardrailState, runtime: Runtime) -> dict[str, Any]:
         """Count one block; the third one in a chat makes one ticket (G4)."""
         count = state.get("blocked_count", 0) + 1
         update: dict[str, Any] = {"blocked_count": count}
         if count >= BLOCKS_BEFORE_TICKET and not state.get("chat_flagged", False):  # G4
-            ticket = self._store.create_ticket("Chat blocked 3 times", "other", "high")
+            ticket = self._make_flag_ticket(runtime)
+            thread_id = runtime.execution_info.thread_id
             self._log("chat_flagged", thread_id, level="WARNING", ticket_id=ticket["ticket_id"])
             update["chat_flagged"] = True  # G4: only one ticket per chat
+            update.update(self._flag_extras(ticket))
         return update
 
     @hook_config(can_jump_to=["end"])
@@ -88,7 +98,7 @@ class GuardrailMiddleware(AgentMiddleware):
             # G3: the message is removed, so the model never sees it, then or later.
             "messages": [RemoveMessage(id=message.id), AIMessage(content=REFUSAL_REPLY)],
             "jump_to": "end",
-            **self._strike(state, thread_id),  # G4
+            **self._strike(state, runtime),  # G4
         }
 
     @hook_config(can_jump_to=["end"])
@@ -100,7 +110,7 @@ class GuardrailMiddleware(AgentMiddleware):
             return None
         thread_id = runtime.execution_info.thread_id
         self._log("prompt_leak_blocked", thread_id, level="WARNING")  # G6
-        strike = self._strike(state, thread_id)  # G4: a leak counts as a block
+        strike = self._strike(state, runtime)  # G4: a leak counts as a block
         if not reply.tool_calls:
             # G6: a new message with the same ID, so no hidden part of the leak is kept.
             return {"messages": [AIMessage(content=REFUSAL_REPLY, id=reply.id)], **strike}
