@@ -20,6 +20,8 @@ The AI only talks and chooses tools; Python code does the real work and checks e
 - Install: `uv sync`
 - Check the model and key: `uv run python -m copilot.config`
 - Check the embeddings and Pinecone: `uv run python -m copilot.config rag` (the first run downloads the model, about 118 MB)
+- Rebuild the help index: `uv run python -m copilot.cli rebuild-index` (deletes and makes the Pinecone index again; run it after a help page changes)
+- Check the search with the real model: `uv run python -m evals.run_phase2`
 - Run tests: `uv run pytest`
 - Run the app: `uv run python -m copilot.cli chat` (also `logs`, `logs --last 20`, `triage "message"`)
 - Run the staff web service: `uv run python -m copilot.phase1.api` (needs `STAFF_TOKEN` in `.env` for the staff routes)
