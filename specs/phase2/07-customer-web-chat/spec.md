@@ -1,7 +1,7 @@
 # Spec: Customer web chat
 
 - Feature: 07 Customer web chat (W1 to W8)
-- Status: Checked
+- Status: Done
 
 > A spec says WHAT and WHY. The page uses the backend addresses of TECH-REQUIREMENTS-PHASE-2.md, section 4. No new address for data is added.
 
@@ -73,6 +73,7 @@ How each is checked: **(T)** automatic test, **(H)** by hand in a real browser.
 ## 5. Edge cases
 - Urdu script reads from right to left, English and Roman Urdu from left to right, in the same chat.
 - The assistant writes `**bold**` and `*italic*`: the page shows them as bold and italic, not as stars.
+- An empty chat greets the customer and offers 4 example questions.
 - An answer that comes after a log out is thrown away.
 - After 15 seconds, the note says "Still working, this can take up to a minute."
 
@@ -89,6 +90,17 @@ How each is checked: **(T)** automatic test, **(H)** by hand in a real browser.
 | 2 | W3: `sources` holds every page the search found, also when the answer is "not found" (open point of Feature 5). | Pages named in the answer show as "Source". The others show as "Help pages checked" | Yes, approved (23 December 2026) |
 | 3 | W6: there is no address for this button in the contract. | The button sends the message "I want to talk to a person", which the backend already hands over (T5) | Yes, approved (23 December 2026) |
 | 4 | Where does the page keep the login? | In this browser tab only, with the conversation. Closing the tab or logging out removes it | Yes, approved (23 December 2026) |
+
+**Result in a real browser with the real AI (23 December 2026).** Checked in Chrome without a window, at 1280 x 800 and 360 x 740, with a temporary database:
+- Login: wrong digits show the message and keep the ID; the right ones greet the customer by name.
+- Chat: English, Urdu script (right to left) and Roman Urdu were answered. Send, New chat and "Talk to a person" were off while waiting, and the long wait note came after 15 seconds.
+- A message with page code showed as plain text and nothing ran.
+- C-108's refund of Rs 12,500 gave a ticket slip. "Talk to a person" gave a ticket with the earlier messages of the chat. A staff reply from the terminal showed in "My tickets" after Refresh.
+- Reload kept the login and the chat. Without internet, the message went back into the box. After a log out, nothing was left in the tab and the old token gave 401. A dead token gave "Please log in again."
+- At 360 pixels nothing was cut off or scrolled sideways, in light and dark. The tab key reaches the controls in a sensible order.
+- Fixed during the check: sources that the AI writes in a shorter form or after the Urdu word "سورس" now show as "Source".
+- Answers took 29 to 83 seconds with two customers at the same time (6 Groq calls a minute).
+- Not checked: a real phone, a real screen reader, and other browsers than Chrome.
 
 ## 8. Change log
 - v1 (23 December 2026): first version

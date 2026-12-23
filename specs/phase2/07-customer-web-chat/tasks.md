@@ -15,5 +15,5 @@
 - [x] 6 (W1 to W8): the page and its serving | Files: web/index.html, web/styles.css, web/app.js, copilot/api.py | Done when: test_web_chat.py passes
 
 ### In a real browser, with the real AI
-- [ ] 7 (all criteria marked H): log in, ask, ticket, staff reply, new chat, log out, wrong login; computer and phone size | Files: spec.md (the result) | Done when: every (H) criterion is checked and the result is in spec section 7
-- [ ] Last (docs): README and AGENTS.md, all tests, spec status Done | Done when: all tests are green and Phase 1 is unchanged
+- [x] 7 (all criteria marked H): log in, ask, ticket, staff reply, new chat, log out, wrong login; computer and phone size | Files: spec.md (the result) | Done when: every (H) criterion is checked and the result is in spec section 7
+- [x] Last (docs): README and AGENTS.md, all tests, spec status Done | Done when: all tests are green and Phase 1 is unchanged
