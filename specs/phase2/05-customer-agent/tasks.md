@@ -6,7 +6,7 @@
 
 ### Tests first (red)
 - [x] 1 (T4, T5, T7, T10): ticket desk and handover words | Files: tests/phase2/test_tickets.py | Done when: red because `copilot.tickets` is missing
-- [ ] 2 (A1, A3, A4, A7, T8): login check and the 8 tools | Files: tests/phase2/test_customer_agent.py | Done when: red because `copilot.customer_agent` is missing
+- [x] 2 (A1, A3, A4, A7, T8): login check and the 8 tools | Files: tests/phase2/test_customer_agent.py | Done when: red because `copilot.customer_agent` is missing
 - [ ] 3 (A5, A6, A9, A11, G-a, T4-c, T4-d): the assistant in a chat | Files: tests/phase2/test_customer_agent.py | Done when: red
 - [ ] 4 (A1, A2, A8 to A12, T9): the backend | Files: tests/phase2/test_api.py | Done when: red because `copilot.api` is missing
 
