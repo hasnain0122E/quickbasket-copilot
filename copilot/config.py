@@ -46,6 +46,10 @@ E5_SMALL = "intfloat/multilingual-e5-small"
 E5_SMALL_SIZE = 384
 E5_SMALL_SOURCE = "Xenova/multilingual-e5-small"  # the same model, ready for FastEmbed
 E5_SMALL_FILE = "onnx/model_quantized.onnx"  # 118 MB instead of 470 MB
+DEFAULT_HELP_INDEX = "quickbasket-help"
+DEFAULT_PINECONE_CLOUD = "aws"
+DEFAULT_PINECONE_REGION = "us-east-1"
+DEFAULT_MIN_SCORE = 0.835  # K7: measured for E5 small, see specs/phase2/04-knowledge-base
 
 
 class ConfigError(RuntimeError):
@@ -231,6 +235,33 @@ def get_vector_client() -> Pinecone:
     from pinecone import Pinecone
 
     return Pinecone(api_key=api_key)
+
+
+def help_index() -> str:
+    """Return the name of the Pinecone index with the help pages (K4)."""
+    return _setting("PINECONE_INDEX") or DEFAULT_HELP_INDEX
+
+
+def index_place() -> tuple[str, str]:
+    """Return the cloud and the region where a new Pinecone index is made (K4)."""
+    return (
+        _setting("PINECONE_CLOUD") or DEFAULT_PINECONE_CLOUD,
+        _setting("PINECONE_REGION") or DEFAULT_PINECONE_REGION,
+    )
+
+
+def min_score() -> float:
+    """Return MIN_SCORE, the search cutoff, as a number from 0 to 1 (K7)."""
+    value = _setting("MIN_SCORE")
+    if not value:
+        return DEFAULT_MIN_SCORE
+    try:
+        number = float(value)
+    except ValueError:
+        number = -1.0
+    if not 0 <= number <= 1:
+        raise ConfigError(f"MIN_SCORE must be a number from 0 to 1, not {value!r}. Fix it in .env.")
+    return number
 
 
 def check_rag() -> int:

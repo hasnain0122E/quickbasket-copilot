@@ -5,11 +5,12 @@ import sys
 from collections.abc import Callable
 from typing import Any
 
+from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import BaseChatModel
 from langgraph.checkpoint.memory import InMemorySaver
 
 from copilot.agent import build_agent
-from copilot.config import ConfigError, get_model
+from copilot.config import ConfigError, get_embeddings, get_model, get_vector_client, help_index
 from copilot.guardrails import REFUSAL_REPLY
 from copilot.logs import log_event, mask_text, read_events, summarize_logs
 from copilot.safety import check_input
@@ -133,6 +134,35 @@ def _run_triage(message: str, model: Any, output_fn: Show, log_path: str) -> int
     return 0
 
 
+def _rebuild_index(client: Any, embeddings: Embeddings | None, output_fn: Show) -> int:
+    """Build the help index again and print the numbers (K5)."""
+    # imported here, so the Phase 1 commands do not load it
+    from copilot.knowledge import HelpIndexError, build_index
+
+    try:
+        numbers = build_index(
+            client if client is not None else get_vector_client(),
+            embeddings if embeddings is not None else get_embeddings(),
+            collection=help_index(),
+        )
+    except ConfigError as error:
+        output_fn(f"Setup problem: {error}")
+        return 1
+    except (HelpIndexError, FileNotFoundError) as error:
+        output_fn(f"The help index was not built. {error}")
+        return 1
+    except Exception as error:
+        # G18: only the kind of error, because its text could hold the key
+        output_fn(
+            f"The help index was not built ({type(error).__name__}). "
+            "Check your internet and .env, then run it again."
+        )
+        return 1
+    output_fn(f"Pages: {numbers['pages']}")
+    output_fn(f"Chunks: {numbers['chunks']}")
+    return 0
+
+
 def _parse(argv: list[str] | None) -> argparse.Namespace:
     """Read the command words."""
     parser = argparse.ArgumentParser(prog="python -m copilot.cli")
@@ -142,6 +172,7 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     logs.add_argument("--last", type=int, help="show the last N log lines instead")
     triage = commands.add_parser("triage", help="sort one customer message")
     triage.add_argument("message", help="the customer message")
+    commands.add_parser("rebuild-index", help="build the help center index again")
     return parser.parse_args(argv)
 
 
@@ -150,6 +181,8 @@ def main(
     *,
     model: BaseChatModel | None = None,
     store: Store | None = None,
+    client: Any = None,
+    embeddings: Embeddings | None = None,
     input_fn: Ask = input,
     output_fn: Show = print,
     log_path: str = DEFAULT_LOG_PATH,
@@ -159,6 +192,8 @@ def main(
     if args.command == "logs":
         _show_logs(log_path, args.last, output_fn)
         return 0
+    if args.command == "rebuild-index":  # K5: needs no chat model
+        return _rebuild_index(client, embeddings, output_fn)
     try:
         # R29: the model comes from the settings unless one is passed in.
         chat_model = model if model is not None else get_model()
