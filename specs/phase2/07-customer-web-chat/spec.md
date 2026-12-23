@@ -1,7 +1,7 @@
 # Spec: Customer web chat
 
 - Feature: 07 Customer web chat (W1 to W8)
-- Status: Draft, waiting for review
+- Status: Checked
 
 > A spec says WHAT and WHY. The page uses the backend addresses of TECH-REQUIREMENTS-PHASE-2.md, section 4. No new address for data is added.
 
@@ -85,10 +85,11 @@ How each is checked: **(T)** automatic test, **(H)** by hand in a real browser.
 ## 7. Questions and client answers
 | # | Question | Our proposal | Answer |
 |---|---|---|---|
-| 1 | Plain page or a Next.js app? Both are allowed. | A plain page, served by our own backend. No new package, no second server | |
-| 2 | W3: `sources` holds every page the search found, also when the answer is "not found" (open point of Feature 5). | Pages named in the answer show as "Source". The others show as "Help pages checked" | |
-| 3 | W6: there is no address for this button in the contract. | The button sends the message "I want to talk to a person", which the backend already hands over (T5) | |
-| 4 | Where does the page keep the login? | In this browser tab only, with the conversation. Closing the tab or logging out removes it | |
+| 1 | Plain page or a Next.js app? Both are allowed. | A plain page, served by our own backend. No new package, no second server | Yes, approved (23 December 2026) |
+| 2 | W3: `sources` holds every page the search found, also when the answer is "not found" (open point of Feature 5). | Pages named in the answer show as "Source". The others show as "Help pages checked" | Yes, approved (23 December 2026) |
+| 3 | W6: there is no address for this button in the contract. | The button sends the message "I want to talk to a person", which the backend already hands over (T5) | Yes, approved (23 December 2026) |
+| 4 | Where does the page keep the login? | In this browser tab only, with the conversation. Closing the tab or logging out removes it | Yes, approved (23 December 2026) |
 
 ## 8. Change log
 - v1 (23 December 2026): first version
+- v2 (23 December 2026): the client asked for a creative look; see section 5 of the plan

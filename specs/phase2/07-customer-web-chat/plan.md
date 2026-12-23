@@ -12,6 +12,7 @@ A plain HTML, CSS and JavaScript page in `web/`, served by the customer backend 
 | web/styles.css | New | Look, light and dark, phone sizes |
 | web/logic.js | New | Pure functions, no page and no network |
 | web/app.js | New | Screen, backend calls, tab storage |
+| web/fonts/ | New | The title font and its licence |
 | copilot/api.py | Changed | Serves the page at `/` and its files at `/static`, with security headers; gives the handover the customer's last messages |
 | copilot/customer_agent.py | Changed, small | One function that returns the customer's last messages of a chat |
 | tests/phase2/test_web_chat.py | New | Serving, headers, safety, structure, W6 |
@@ -45,7 +46,11 @@ Only in the tab's `sessionStorage`: token, customer ID, name, chat ID and the me
 2. **Chat:** top bar with the customer's name, "My tickets" and "Log out"; the conversation; "Talk to a person" and "New chat"; message box, counter and Send.
 3. **My tickets:** a list of cards and a Refresh button; on a phone it takes the whole screen.
 
-The colours follow the staff page (grocery green), in light and dark.
+**The look (the client asked for a creative design):** a Karachi kiryana shop.
+- The login is the closed shutter of the shop, with the form as a sign on it. After the login the shutter rolls up and the chat is behind it. This is the only big animation, and it is off when the system asks for less motion.
+- A striped awning is at the top. Tickets are paper slips (parchi) with a stamped status. Sources are shelf price tags. A shopkeeper's scale moves while the assistant works.
+- Colours: pistachio wall, bottle green, chilli red and mango. In dark mode the shop is open at night.
+- Font for titles and buttons: Baloo Bhaijaan 2 (free, OFL licence), which also has Urdu letters. The files are in `web/fonts/` and come from our own backend. All drawings are our own SVG.
 
 ## 6. Test plan
 - One automatic test per criterion marked (T), named after its ID. Node tests skip with a reason when Node is missing. GitHub's test computer has Node.
