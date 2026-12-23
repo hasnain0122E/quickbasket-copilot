@@ -51,6 +51,7 @@ DEFAULT_PINECONE_CLOUD = "aws"
 DEFAULT_PINECONE_REGION = "us-east-1"
 DEFAULT_DB_PATH = "db/quickbasket.db"
 DEFAULT_FRONTEND_ORIGIN = "http://localhost:3000"
+DEFAULT_MAX_MESSAGES = 20  # G15: per customer, in 10 minutes
 DEFAULT_MIN_SCORE = 0.835  # K7: measured for E5 small, see specs/phase2/04-knowledge-base
 
 
@@ -274,6 +275,18 @@ def db_path() -> str:
 def frontend_origin() -> str:
     """Return the one web address that may call the backend from a browser (A10)."""
     return _setting("FRONTEND_ORIGIN") or DEFAULT_FRONTEND_ORIGIN
+
+
+def max_messages() -> int:
+    """Return MAX_MESSAGES_PER_10_MIN, the chat messages of one customer in 10 minutes (G15)."""
+    value = _setting("MAX_MESSAGES_PER_10_MIN")
+    if not value:
+        return DEFAULT_MAX_MESSAGES
+    if not value.isdecimal() or int(value) == 0:
+        raise ConfigError(
+            f"MAX_MESSAGES_PER_10_MIN must be a whole number above 0, not {value!r}. Fix it in .env."
+        )
+    return int(value)
 
 
 def check_rag() -> int:

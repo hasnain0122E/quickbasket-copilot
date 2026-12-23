@@ -10,7 +10,7 @@
 - [x] 3 (E-a to E-c): the eval program | Files: tests/phase2/test_evals_phase2.py | Done when: red because E2 and E3 are missing
 
 ### Code (green)
-- [ ] 4 (G15, G16): limits in the backend | Files: copilot/api.py, copilot/config.py | Done when: test_limits.py passes
+- [x] 4 (G15, G16): limits in the backend | Files: copilot/api.py, copilot/config.py | Done when: test_limits.py passes
 - [ ] 5 (G6, G17): refund limit and leak check | Files: copilot/guardrails.py, copilot/customer_agent.py | Done when: test_safety_phase2.py and all Phase 1 tests pass
 - [ ] 6 (E2, E3): the eval program | Files: evals/run_phase2.py | Done when: test_evals_phase2.py passes
 
