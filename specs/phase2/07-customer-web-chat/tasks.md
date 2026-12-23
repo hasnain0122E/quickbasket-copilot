@@ -6,8 +6,8 @@
 
 ### Tests first (red)
 - [x] 1 (W1, W2, W3, W4, W5, W7): the page's logic | Files: tests/phase2/test_web_chat_logic.py, tests/phase2/js/run_logic.js | Done when: red because `web/logic.js` is missing
-- [ ] 2 (W8): serving, headers, safety and structure of the page | Files: tests/phase2/test_web_chat.py | Done when: red because the page is missing
-- [ ] 3 (W6): "Talk to a person" and the last messages on the ticket | Files: tests/phase2/test_web_chat.py | Done when: W6-b is red (W6-c may already pass: it protects what is true today)
+- [x] 2 (W8): serving, headers, safety and structure of the page | Files: tests/phase2/test_web_chat.py | Done when: red because the page is missing
+- [x] 3 (W6): "Talk to a person" and the last messages on the ticket | Files: tests/phase2/test_web_chat.py | Done when: W6-b is red (W6-c may already pass: it protects what is true today)
 
 ### Code (green)
 - [ ] 4 (W1 to W5, W7): the pure functions | Files: web/logic.js | Done when: the task 1 tests pass
