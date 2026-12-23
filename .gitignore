@@ -8,12 +8,18 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+.idea/
 
 # Logs from running the copilot
 logs/
 
 .DS_Store
 
-# Phase 2: created when the program runs
+# Phase 2: the ticket database, created when the program runs
 db/
-qdrant_data/
+
+# Local files
+docs/
+*.npy
+*.pkl
+*.parquet
