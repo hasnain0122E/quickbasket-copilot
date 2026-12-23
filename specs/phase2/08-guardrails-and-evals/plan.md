@@ -40,6 +40,6 @@ No new package. `MAX_MESSAGES_PER_10_MIN` is already in `.env.example`.
 Tests are offline, with the fake model and a clock that the test moves. Then one real run of all evals. If a target is missed, we change the instructions or the search, never the eval files or a guardrail, and write it in the spec.
 
 ## 5. Risks
-- **The real run takes about 10 to 15 minutes** because of 6 Groq calls a minute.
+- **The real run takes about 10 to 15 minutes** because of 6 Groq calls a minute. It may need 50 to 80 of the 100 calls (our estimate) that Groq allows in a day, so run it when the day's calls are not used yet.
 - **The AI does not answer the same way each time.** One good run is a measurement, not a promise.
 - **Counts are in memory**, so the backend must run as one copy.

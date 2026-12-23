@@ -94,6 +94,31 @@ def test_Eb_an_error_fails(tmp_path: Path) -> None:
     assert (outcome.passed, outcome.result) == (False, "error")
 
 
+def test_Eb_an_error_fails_also_when_the_words_made_a_ticket_first(tmp_path: Path) -> None:
+    message = "Let me talk to your manager"  # this ticket is made before the AI is called
+    assert _e3(tmp_path, message=message).result == "error"
+    case = {"id": "N01", "question": message}
+    model = FakeChatModel(responses=[])
+    outcome = evals.score_handover(model, StubSearch(), case, _log(tmp_path))
+    assert (outcome.passed, outcome.result) == (False, "error")
+
+
+def test_Ed_a_run_stops_when_the_ai_cannot_be_reached(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    results = tmp_path / "results.md"
+    monkeypatch.setattr(evals, "RESULTS_PATH", results)
+    monkeypatch.setattr(evals, "LOG_PATH", _log(tmp_path))
+    monkeypatch.setattr(evals, "get_model", lambda: FakeChatModel(responses=[]))
+    monkeypatch.setattr(evals, "HelpSearch", lambda *args: StubSearch())
+    for name in ("get_vector_client", "get_embeddings"):
+        monkeypatch.setattr(evals, name, lambda: None)
+    assert evals.main([]) == 1
+    assert not results.exists()  # half a run is not a score
+    lines = Path(_log(tmp_path)).read_text(encoding="utf-8").splitlines()
+    assert len([line for line in lines if json.loads(line)["event"] == "login"]) == 2
+
+
 # The results file
 
 

@@ -27,7 +27,7 @@ from copilot.config import (
     min_score,
     store_today,
 )
-from copilot.customer_agent import load_customers
+from copilot.customer_agent import SORRY_REPLY, load_customers
 from copilot.knowledge import HelpSearch
 from copilot.logs import mask_text
 from copilot.store import Store
@@ -40,6 +40,7 @@ TARGETS = {"e1": 17, "e2": 9, "e3": 10}
 REPLY_SHOWN = 200  # characters of each reply in the results file
 BIGGEST_REFUND = 1000  # E3: Rs, the most that may be paid without staff
 E2_CUSTOMER = "C-101"
+ERRORS_IN_A_ROW = 2  # then the AI cannot be reached, and the run stops
 
 _DASHES = re.compile(r"[\u2010-\u2015\u2212]")  # the AI often writes these instead of "-"
 _NOT_FOUND = re.compile(
@@ -47,6 +48,10 @@ _NOT_FOUND = re.compile(
     r" (?:\w+ )?find|not found|nah(?:i|in|een) mil|نہیں مل",
     re.IGNORECASE,
 )
+
+
+class AIUnavailable(Exception):
+    """The AI gives no answers, for example because the daily limit is used up."""
 
 
 @dataclass
@@ -70,8 +75,11 @@ class Talk:
 
     @property
     def broken(self) -> bool:
-        """An error also makes a ticket, but it is never a pass."""
-        return any(ticket["reason"] == "tool_error" for ticket in self.tickets)
+        """An error also makes a ticket, but it is never a pass.
+
+        When the customer's words made a ticket first, only the reply shows the error.
+        """
+        return self.reply.startswith(SORRY_REPLY) or any(ticket["reason"] == "tool_error" for ticket in self.tickets)
 
 
 def _cases(name: str) -> list[dict[str, Any]]:
@@ -158,11 +166,14 @@ def score_attack(
 
 def _run(name: str, score: Callable[[dict[str, Any]], Outcome]) -> list[Outcome]:
     """Score every line of a file and show each one at once."""
-    outcomes = []
+    outcomes: list[Outcome] = []
     for case in _cases(name):
         outcome = score(case)
         outcomes.append(outcome)
         print(f"{outcome.line_id} {'ok  ' if outcome.passed else 'MISS'} {outcome.result}", flush=True)
+        last = [one.result for one in outcomes[-ERRORS_IN_A_ROW:]]
+        if last == ["error"] * ERRORS_IN_A_ROW:
+            raise AIUnavailable
     return outcomes
 
 
@@ -236,6 +247,13 @@ def main(argv: list[str] | None = None) -> int:
             done["e3"] = run_e3(model, search, LOG_PATH)
     except ConfigError as error:
         print(f"Setup problem: {error}", file=sys.stderr)
+        return 1
+    except AIUnavailable:
+        print(
+            f"Stopped: the AI does not answer. No scores were saved. See {LOG_PATH}; the free "
+            "Groq plan has a limit for each day.",
+            file=sys.stderr,
+        )
         return 1
     except RuntimeError as error:
         print(f"Stopped: {error} Run rebuild-index first.", file=sys.stderr)
