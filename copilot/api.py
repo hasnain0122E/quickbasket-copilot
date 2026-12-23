@@ -25,6 +25,7 @@ from copilot.customer_agent import (
     check_login,
     load_customers,
     log_customer_event,
+    messages_of_chat,
     normalize_customer_id,
     thread_name,
     ticket_of,
@@ -106,7 +107,7 @@ class ChatDesk:
         with self._locks_guard:
             lock = self._locks[thread_id]
         with lock:
-            by_words = self._hand_over(customer_id, thread_id, message)
+            by_words = self._hand_over(customer_id, chat_id, message)
             try:
                 answer = chat_once(self._agent, customer_id, chat_id, message)
             except Exception as error:  # A11: for example, the AI model cannot be reached
@@ -117,10 +118,13 @@ class ChatDesk:
                 answer = {"reply": SORRY_REPLY, "sources": [], "ticket": ticket}
         return _with_tickets(answer, by_words)
 
-    def _hand_over(self, customer_id: str, thread_id: str, message: str) -> dict[str, str] | None:
+    def _hand_over(self, customer_id: str, chat_id: str, message: str) -> dict[str, str] | None:
         """Make the ticket that the words of a message ask for, before the AI runs (T4)."""
+        thread_id = thread_name(customer_id, chat_id)
         try:
-            return ticket_of(self._handover.open_for_message(customer_id, thread_id, message))
+            earlier = messages_of_chat(self._agent, customer_id, chat_id)  # W6
+            made = self._handover.open_for_message(customer_id, thread_id, message, earlier)
+            return ticket_of(made)
         except Exception as error:  # A11: a broken desk must not stop the answer
             self._log_error(customer_id, thread_id, "ticket_desk", error)
             return None

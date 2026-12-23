@@ -11,7 +11,7 @@
 
 ### Code (green)
 - [x] 4 (W1 to W5, W7): the pure functions | Files: web/logic.js | Done when: the task 1 tests pass
-- [ ] 5 (W6): the last messages on a handover ticket | Files: copilot/api.py, copilot/customer_agent.py | Done when: the task 3 tests and all earlier tests pass
+- [x] 5 (W6): the last messages on a handover ticket | Files: copilot/api.py, copilot/customer_agent.py | Done when: the task 3 tests and all earlier tests pass
 - [ ] 6 (W1 to W8): the page and its serving | Files: web/index.html, web/styles.css, web/app.js, copilot/api.py | Done when: test_web_chat.py passes
 
 ### In a real browser, with the real AI

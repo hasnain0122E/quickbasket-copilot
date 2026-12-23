@@ -203,9 +203,12 @@ class Handover:
             )  # fmt: skip
 
     def open_for_message(
-        self, customer_id: str, thread_id: str | None, message: str
+        self, customer_id: str, thread_id: str | None, message: str, earlier: list[str] | None = None
     ) -> dict[str, Any] | None:
-        """T4: make the ticket that a customer message asks for by its words, if any."""
+        """T4: make the ticket that a customer message asks for by its words, if any.
+
+        `earlier` is what the customer wrote before in this chat, for the ticket's summary (W6).
+        """
         reason = detect_handover(message)
         if reason is None:
             return None
@@ -216,7 +219,7 @@ class Handover:
             message[:SUMMARY_MAX],
             message=message,
             order_id=self.own_order_in(customer_id, message),
-            chat_summary=message,
+            chat_summary=_last_messages([*(earlier or []), message]),
         )
 
     def open_for_failure(
@@ -462,7 +465,11 @@ def _make_customer_tools(
 
 def _chat_summary(messages: list[AnyMessage]) -> str:
     """T2: the customer's last messages. The desk hides personal data and cuts it."""
-    return " | ".join(_customer_messages(messages)[-CHAT_SUMMARY_MESSAGES:])
+    return _last_messages(_customer_messages(messages))
+
+
+def _last_messages(texts: list[str]) -> str:
+    return " | ".join(texts[-CHAT_SUMMARY_MESSAGES:])
 
 
 def _customer_prompt(today: str) -> str:
@@ -641,6 +648,12 @@ def build_customer_agent(
         context_schema=CustomerContext,
         checkpointer=checkpointer if checkpointer is not None else InMemorySaver(),  # A6
     )
+
+
+def messages_of_chat(agent: Any, customer_id: str, chat_id: str) -> list[str]:
+    """Return what the customer wrote in this chat until now (W6). Never another chat (A6)."""
+    config = {"configurable": {"thread_id": thread_name(customer_id, chat_id)}}
+    return _customer_messages(agent.get_state(config).values.get("messages", []))
 
 
 def chat_once(agent: Any, customer_id: str, chat_id: str, message: str) -> dict[str, Any]:
