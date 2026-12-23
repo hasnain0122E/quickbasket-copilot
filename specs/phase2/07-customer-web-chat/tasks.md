@@ -10,7 +10,7 @@
 - [x] 3 (W6): "Talk to a person" and the last messages on the ticket | Files: tests/phase2/test_web_chat.py | Done when: W6-b is red (W6-c may already pass: it protects what is true today)
 
 ### Code (green)
-- [ ] 4 (W1 to W5, W7): the pure functions | Files: web/logic.js | Done when: the task 1 tests pass
+- [x] 4 (W1 to W5, W7): the pure functions | Files: web/logic.js | Done when: the task 1 tests pass
 - [ ] 5 (W6): the last messages on a handover ticket | Files: copilot/api.py, copilot/customer_agent.py | Done when: the task 3 tests and all earlier tests pass
 - [ ] 6 (W1 to W8): the page and its serving | Files: web/index.html, web/styles.css, web/app.js, copilot/api.py | Done when: test_web_chat.py passes
 
