@@ -47,6 +47,7 @@ Prepare the project for the customer assistant: an embedding model, a vector dat
 - P4-c: Given the memory database, when an index is deleted and made again, then it is empty; two databases share nothing.
 - P5-a: Given `.gitignore`, then `db/` is ignored and `data/` is not.
 - G18-a: Given a Pinecone key, when a log text holds it, then it is hidden.
+- P7-a: Given a Phase 1 command, when it starts, then the embedding and Pinecone packages are not loaded.
 - P6 and P7 are checked by running the tests: the Phase 2 tests block every outside connection.
 
 ## 5. Edge cases
