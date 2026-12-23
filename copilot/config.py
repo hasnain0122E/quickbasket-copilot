@@ -49,6 +49,8 @@ E5_SMALL_FILE = "onnx/model_quantized.onnx"  # 118 MB instead of 470 MB
 DEFAULT_HELP_INDEX = "quickbasket-help"
 DEFAULT_PINECONE_CLOUD = "aws"
 DEFAULT_PINECONE_REGION = "us-east-1"
+DEFAULT_DB_PATH = "db/quickbasket.db"
+DEFAULT_FRONTEND_ORIGIN = "http://localhost:3000"
 DEFAULT_MIN_SCORE = 0.835  # K7: measured for E5 small, see specs/phase2/04-knowledge-base
 
 
@@ -262,6 +264,16 @@ def min_score() -> float:
     if not 0 <= number <= 1:
         raise ConfigError(f"MIN_SCORE must be a number from 0 to 1, not {value!r}. Fix it in .env.")
     return number
+
+
+def db_path() -> str:
+    """Return the path of the SQLite file with the tickets (T1)."""
+    return _setting("DB_PATH") or DEFAULT_DB_PATH
+
+
+def frontend_origin() -> str:
+    """Return the one web address that may call the backend from a browser (A10)."""
+    return _setting("FRONTEND_ORIGIN") or DEFAULT_FRONTEND_ORIGIN
 
 
 def check_rag() -> int:
