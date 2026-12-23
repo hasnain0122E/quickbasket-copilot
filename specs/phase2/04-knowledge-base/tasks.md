@@ -16,5 +16,5 @@
 - [x] 7 (K5-f, K5-g): the `rebuild-index` command | Files: copilot/cli.py, README.md, AGENTS.md | Done when: its tests pass
 
 ### With the real model
-- [ ] 8 (E1): the E1 part of the evals, then rebuild the real index and run it | Files: evals/run_phase2.py | Done when: at least 17 of 20 are found, and both numbers are written in spec section 7
-- [ ] Last: run all tests, set the spec status to Done | Done when: all tests are green and Phase 1 is unchanged
+- [x] 8 (E1): the E1 part of the evals, then rebuild the real index and run it | Files: evals/run_phase2.py | Done when: at least 17 of 20 are found, and both numbers are written in spec section 7
+- [x] Last: run all tests, set the spec status to Done | Done when: all tests are green and Phase 1 is unchanged

@@ -1,7 +1,7 @@
 # Spec: Help center knowledge base
 
 - Feature: 04 Knowledge base (K1 to K8, and the search test E1)
-- Status: Checked
+- Status: Done
 
 > A spec says WHAT and WHY. The names here are part of the contract in TECH-REQUIREMENTS-PHASE-2.md.
 
@@ -110,6 +110,8 @@ Best scores with title and heading: 0.818 to 0.921 for the 20 help questions, 0.
 | The same model, section text only | 20 of 20 | 3 of 10 |
 
 The other model is clearly worse, so we keep ours. Section text only rejects one question more, which is too small a difference to be sure of. We still choose title and heading: the assistant's own check (part 3) can throw away a result that does not fit, but it cannot bring back a page that the search missed.
+
+**Result on the real Pinecone index (23 December 2026, cutoff 0.835).** E1: 18 of 20 found, so it passes. "Not found" by the cutoff alone: 7 of 10. The three that pass the cutoff are N02 (pick up from the warehouse), N06 (franchise) and N10 (supplier): Feature 5 must catch them.
 
 **How sure we are.** 30 questions is a small test, and some scores are very close to the cutoff. The number is only for this model: another model needs a new cutoff.
 
