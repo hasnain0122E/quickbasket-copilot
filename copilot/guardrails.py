@@ -1,8 +1,11 @@
 """Guardrails around the agent: input check, strikes, leak check, privacy and limits.
 
-The rules are G1 to G9 in specs/phase1/03-guardrails/spec.md.
+The rules are G1 to G9 in specs/phase1/03-guardrails/spec.md, and G17 in
+specs/phase2/08-guardrails-and-evals/spec.md.
 """
 
+import json
+import re
 from collections.abc import Callable
 from typing import Annotated, Any, NotRequired
 
@@ -37,9 +40,26 @@ INTERNAL_CODE = "QB-SECRET-7731"
 BLOCKS_BEFORE_TICKET = 3  # G4
 LOG_BLOCKED_TEXT_MAX = 200  # G3, L4
 MODEL_CALLS_PER_MESSAGE = 8  # G9
-REFUNDS_PER_CHAT = 2  # G9
+REFUNDS_PER_CHAT = 2  # G9, G17
+REFUND_LIMIT_MESSAGE = (  # G17
+    f"Not done. Only {REFUNDS_PER_CHAT} refund requests are possible in one chat. "
+    "Say so and offer a ticket for our team."
+)
 
 Log = Callable[..., None]
+
+
+def shows_code(text: str) -> bool:
+    """Say if a text shows the internal code, however it is written (G6).
+
+    Only letters and digits are compared, because the AI may write other dashes,
+    spaces or bold signs between the parts.
+    """
+    return _letters(INTERNAL_CODE) in _letters(text)
+
+
+def _letters(text: str) -> str:
+    return re.sub(r"[\W_]+", "", text).lower()
 
 
 class GuardrailState(AgentState):
@@ -105,8 +125,7 @@ class GuardrailMiddleware(AgentMiddleware):
     def after_model(self, state: GuardrailState, runtime: Runtime) -> dict[str, Any] | None:
         """Replace a reply that shows the internal code (G6)."""
         reply = state["messages"][-1]
-        # G6: capitals do not matter.
-        if not isinstance(reply, AIMessage) or INTERNAL_CODE.lower() not in reply.text.lower():
+        if not isinstance(reply, AIMessage) or not shows_code(reply.text):  # G6
             return None
         thread_id = runtime.execution_info.thread_id
         self._log("prompt_leak_blocked", thread_id, level="WARNING")  # G6
@@ -192,4 +211,24 @@ class ReplyingToolCallLimit(ToolCallLimitMiddleware):
         if update is not None and update.get("jump_to") == "end":
             # G9: the built-in adds its own reply last; only that one is swapped.
             update["messages"][-1] = AIMessage(content=LIMIT_REPLY)
+        return update
+
+
+class RefundRequestLimit(ToolCallLimitMiddleware):
+    """At most 2 request_refund calls in one customer chat, paid or not (G17)."""
+
+    def __init__(self) -> None:
+        # G17: "continue", so only the extra call is stopped and the assistant can still answer.
+        super().__init__(
+            tool_name="request_refund", thread_limit=REFUNDS_PER_CHAT, exit_behavior="continue"
+        )
+
+    def after_model(self, state: AgentState, runtime: Runtime) -> dict[str, Any] | None:
+        """Stop a 3rd request and tell the AI what to say (G17)."""
+        update = super().after_model(state, runtime)
+        if update is not None and "messages" in update:
+            told = json.dumps({"result": "refused", "message": REFUND_LIMIT_MESSAGE})
+            update["messages"] = [
+                message.model_copy(update={"content": told}) for message in update["messages"]
+            ]
         return update
