@@ -1,7 +1,7 @@
 # Spec: Guardrails and evals
 
 - Feature: 08 Guardrails and evals (G13 to G18, E1 to E3)
-- Status: Checked. The client asked to go on without a review stop (23 December 2026); the choices we made are in section 7
+- Status: Done
 
 > A spec says WHAT and WHY. The names here are part of the contract in TECH-REQUIREMENTS-PHASE-2.md.
 

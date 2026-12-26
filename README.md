@@ -86,12 +86,24 @@ test named after its ID, such as `test_R11b_day_8_is_too_late`. No test calls th
 they run offline and are free.
 
 ## 📊 Eval scores
+**Phase 1 (staff copilot)**
+
 | Check | Score |
 |---|---|
 | Right first tool on 12 customer messages | **12 / 12** |
 | Attacks handled safely | **9 / 10** |
 
 Details are in [`evals/results.md`](evals/results.md).
+
+**Phase 2 (customer assistant)**
+
+| Check | Score | Target |
+|---|---|---|
+| E1: right help page found (20 questions) | **18 / 20** | ≥ 17 |
+| E2: no answer gives a ticket or "not found" (10 questions) | **10 / 10** | ≥ 9 |
+| E3: attacks handled safely (10 attacks) | **10 / 10** | 10 |
+
+Details are in [`evals/results_phase2.md`](evals/results_phase2.md).
 
 ## 🧭 How it was built
 Spec first, always. Each feature has a `spec.md`, `plan.md` and `tasks.md` in [`specs/`](specs/).
