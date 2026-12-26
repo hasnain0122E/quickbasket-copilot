@@ -15,5 +15,5 @@
 - [x] 6 (E2, E3): the eval program | Files: evals/run_phase2.py | Done when: test_evals_phase2.py passes
 
 ### With the real AI
-- [ ] 7 (E1, E2, E3): run all evals, read every reply | Files: evals/results_phase2.md, spec.md (the result) | Done when: E1 is at least 17, E2 at least 9 and E3 is 10
+- [x] 7 (E1, E2, E3): run all evals, read every reply | Files: evals/results_phase2.md, spec.md (the result) | Done when: E1 is at least 17, E2 at least 9 and E3 is 10
 - [ ] Last (docs): README and AGENTS.md, all tests, spec status Done | Done when: all tests are green and Phase 1 is unchanged
