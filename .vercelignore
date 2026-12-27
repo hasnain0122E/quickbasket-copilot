@@ -1,0 +1,23 @@
+# Exclude local environments, secrets, tests, evals, and runtime artifacts from Vercel uploads
+.venv/
+.git/
+.github/
+.claude/
+.pytest_cache/
+__pycache__/
+*.pyc
+.env
+.env.*
+tests/
+evals/
+specs/
+scripts/
+db/
+logs/
+docs/
+*.docx
+try_store.py
+quickbasket.db
+*.npy
+*.pkl
+*.parquet
