@@ -1,4 +1,5 @@
-"""The customer backend (specs/phase2/05-customer-agent, A1, A2, A8 to A12).
+"""The customer backend (specs/phase2/05-customer-agent, A1, A2, A8 to A12;
+G15 and G16 are in specs/phase2/08-guardrails-and-evals).
 
 Start it with: uv run uvicorn copilot.api:create_app --factory
 The customer always comes from the session token (A3). Sessions and chats live
@@ -7,7 +8,8 @@ in memory, so the backend runs as one copy.
 
 import secrets
 import threading
-from collections import defaultdict
+import time
+from collections import defaultdict, deque
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -44,6 +46,12 @@ NOT_LOGGED_IN = "Please log in first."  # A10: one text for every 401
 TOKEN_BYTES = 32  # A2
 LOG_ID_MAX = 20  # a typed customer ID is cut in the log
 REPLY_PROMISE = "Our team replies within 24 hours."  # T9
+LIMIT_SECONDS = 600.0  # G15, G16: 10 minutes
+WRONG_LOGINS_MAX = 5  # G16
+TOO_MANY_MESSAGES = (  # G15
+    "You have sent many messages in a short time. Please wait a few minutes and try again."
+)
+TOO_MANY_LOGINS = "Too many wrong tries. Please wait 10 minutes and try again."  # G16
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"  # the customer page
 PAGE_HEADERS = {  # W8: only our own scripts, styles and connections; no other site may frame it
     "Content-Security-Policy": (
@@ -102,6 +110,62 @@ def logged_in(request: Request, authorization: Annotated[str | None, Header()] =
 
 
 Customer = Annotated[str, Depends(logged_in)]
+
+
+def _now() -> float:
+    """Seconds on a clock that never goes back. Tests replace it."""
+    return time.monotonic()
+
+
+class RecentCount:
+    """Counts what each customer ID did in the last minutes (G15, G16). In memory only."""
+
+    def __init__(self, most: int, seconds: float) -> None:
+        self._most = most
+        self._seconds = seconds
+        self._times: dict[str, deque[float]] = {}
+        self._next_clean = _now() + seconds
+        self._lock = threading.Lock()
+
+    def __len__(self) -> int:
+        """Return how many IDs are remembered."""
+        return len(self._times)
+
+    def full(self, key: str) -> bool:
+        """Say if this ID has reached the limit."""
+        with self._lock:
+            return len(self._recent(key)) >= self._most
+
+    def add(self, key: str) -> bool:
+        """Count one more, or return False when the limit is reached. One step for all threads."""
+        with self._lock:
+            self._forget_old()
+            recent = self._recent(key)
+            if len(recent) >= self._most:
+                return False
+            recent.append(_now())
+            self._times[key] = recent
+            return True
+
+    def restart_when_full(self, key: str) -> None:
+        """Make a full count last the whole time from now (G16: locked for 10 minutes)."""
+        with self._lock:
+            if len(self._recent(key)) >= self._most:
+                self._times[key] = deque([_now()] * self._most)
+
+    def _recent(self, key: str) -> deque[float]:
+        """The times of this ID that still count."""
+        times = self._times.get(key, deque())
+        while times and _now() - times[0] >= self._seconds:
+            times.popleft()
+        return times
+
+    def _forget_old(self) -> None:
+        """Drop IDs with nothing recent, so the memory cannot grow for ever."""
+        if _now() < self._next_clean:
+            return
+        self._times = {key: times for key in list(self._times) if (times := self._recent(key))}
+        self._next_clean = _now() + self._seconds
 
 
 class ChatDesk:
@@ -195,7 +259,11 @@ def create_app(
 
     app = FastAPI(title="QuickBasket Customer Assistant")
     app.state.sessions = {}  # A2: token -> customer ID
-    app.state.max_messages = max_messages  # G15: used in Feature 8
+    sent = RecentCount(  # G15
+        max_messages if max_messages is not None else config.max_messages(), LIMIT_SECONDS
+    )
+    wrong_logins = RecentCount(WRONG_LOGINS_MAX, LIMIT_SECONDS)  # G16
+    login_lock = threading.Lock()  # G16: check and count are one step
     app.add_middleware(  # A10: only our website, from a browser
         CORSMiddleware,
         allow_origins=[frontend_origin or config.frontend_origin()],
@@ -210,11 +278,20 @@ def create_app(
 
     @app.post("/api/login")
     def login(body: LoginRequest) -> LoginResponse:
-        """A1, A2: check the ID and the digits, and start a session."""
-        ok = check_login(people, body.customer_id, body.last4)
+        """A1, A2, G16: check the ID and the digits, and start a session."""
         customer_id = normalize_customer_id(body.customer_id)
+        counted_id = customer_id[:LOG_ID_MAX]  # a very long ID must not fill the memory
+        with login_lock:
+            locked = wrong_logins.full(counted_id)  # G16: also with the right digits
+            ok = not locked and check_login(people, body.customer_id, body.last4)
+            if not ok and not locked:
+                wrong_logins.add(counted_id)
+                wrong_logins.restart_when_full(counted_id)
+        if locked:
+            log_customer_event(log_path, "rate_limited", counted_id, level="WARNING")
+            raise HTTPException(429, detail=TOO_MANY_LOGINS)
         level = "INFO" if ok else "WARNING"
-        log_customer_event(log_path, "login", customer_id[:LOG_ID_MAX], level=level, ok=ok)
+        log_customer_event(log_path, "login", counted_id, level=level, ok=ok)
         if not ok:
             raise HTTPException(401, detail=WRONG_LOGIN)
         token = secrets.token_urlsafe(TOKEN_BYTES)
@@ -231,7 +308,11 @@ def create_app(
 
     @app.post("/api/chat")
     def chat(body: ChatRequest, customer: Customer) -> ChatResponse:
-        """A9: answer one message of the logged-in customer."""
+        """A9, G15: answer one message of the logged-in customer."""
+        if not sent.add(customer):  # G15: before a ticket is made or the AI is called
+            thread_id = thread_name(customer, body.chat_id)
+            log_customer_event(log_path, "rate_limited", customer, thread_id, level="WARNING")
+            raise HTTPException(429, detail=TOO_MANY_MESSAGES)
         return ChatResponse(
             chat_id=body.chat_id, **chats.answer(customer, body.chat_id, body.message)
         )

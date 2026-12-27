@@ -386,9 +386,10 @@ def test_the_middleware_is_in_the_order_of_the_plan(tmp_path: Path) -> None:
     assert type(layers[0]).__name__ == "CustomerLogMiddleware"
     assert isinstance(layers[1], PrivacyMiddleware)
     assert isinstance(layers[2], ReplyingModelCallLimit)
-    assert isinstance(layers[3], GuardrailMiddleware)
-    assert type(layers[4]).__name__ == "ReplyScriptMiddleware"
-    assert len(layers) == 5
+    assert type(layers[3]).__name__ == "RefundRequestLimit"  # Feature 8, G17
+    assert isinstance(layers[4], GuardrailMiddleware)
+    assert type(layers[5]).__name__ == "ReplyScriptMiddleware"
+    assert len(layers) == 6
 
 
 # A11: broken parts

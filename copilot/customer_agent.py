@@ -43,6 +43,7 @@ from copilot.guardrails import (
     GuardrailState,
     Log,
     PrivacyMiddleware,
+    RefundRequestLimit,
     ReplyingModelCallLimit,
 )
 from copilot.logs import log_event
@@ -613,6 +614,7 @@ def _customer_layers(store: Store, handover: Handover, log_path: str) -> list[Ag
         audit,  # A12
         PrivacyMiddleware(),  # G7
         ReplyingModelCallLimit(),  # G9
+        RefundRequestLimit(),  # G17
         CustomerGuardrailMiddleware(store, audit.log, handover),  # G1 to G4, G6
         ReplyScriptMiddleware(),  # A5
     ]
