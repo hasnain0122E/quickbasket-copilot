@@ -129,10 +129,11 @@ per feature, and a commit after every finished task.
 | 07 | Customer web chat | `feature/07-customer-web-chat` |
 | 08 | Guardrails and evals | `feature/08-guardrails-and-evals` |
 | 09 | Unified web UI (Customer + Staff tabs) | `feature/09-unified-ui` |
+| 10 | Vercel deployment readiness | `feature/10-vercel-deploy` |
 
 ## ⚠️ Honest limits
 - In the staff copilot (Phase 1), chats, waiting refunds, tickets and refunds live in memory, so a restart loses them.
-- On the customer website, tickets and refunds are saved in a SQLite file. Logins, chats and the limits are in memory, so run one copy of the backend.
+- On the customer website, tickets and refunds are saved in a SQLite file. Logins, chats and the limits are in memory, so run one copy of the backend. (On Vercel, SQLite, logs and the FastEmbed cache live in `/tmp` per instance and reset on cold starts.)
 - A customer logs in with an ID and 4 digits. Anyone can lock an ID for 10 minutes by typing wrong digits.
 - Replies can take 20 to 80 seconds, because the free AI plan allows only a few calls a minute.
 - The free AI plan also has a limit for each day (100 calls for our model on 23 December 2026). One answer needs about 2 to 8 calls. When the limit is used up, the customer gets an apology and a ticket.

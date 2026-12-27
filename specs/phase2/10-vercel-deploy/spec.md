@@ -1,7 +1,7 @@
 # Spec: Vercel deployment readiness
 
 - Feature: 10 Vercel deployment readiness
-- Status: Draft
+- Status: Done
 <!-- Draft = being written. Checked = you checked it against the brief. Done = merged. -->
 
 > A spec says WHAT and WHY. It prepares the unified QuickBasket app (`copilot/api.py` + `web/` + `data/`) to build and run on Vercel without changing local behavior or breaking Phase 1/Phase 2 contracts.

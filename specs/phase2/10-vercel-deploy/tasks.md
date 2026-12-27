@@ -12,4 +12,4 @@
 - [x] 3 (V2, V3): add `copilot/vercel_app.py`, `[tool.vercel]` in `pyproject.toml`, `vercel.json`, and `.vercelignore` | Files: copilot/vercel_app.py, pyproject.toml, vercel.json, .vercelignore | Done when: `tests/phase2/test_vercel_deploy.py` passes completely
 
 ### Finish
-- [ ] Last (docs): update `README.md`, run full `uv run pytest`, set `spec.md` status to Done | Files: README.md, specs/phase2/10-vercel-deploy/spec.md | Done when: all tests pass with zero regressions
+- [x] Last (docs): update `README.md`, run full `uv run pytest`, set `spec.md` status to Done | Files: README.md, specs/phase2/10-vercel-deploy/spec.md | Done when: all tests pass with zero regressions
