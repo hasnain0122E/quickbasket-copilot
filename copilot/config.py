@@ -50,6 +50,7 @@ DEFAULT_HELP_INDEX = "quickbasket-help"
 DEFAULT_PINECONE_CLOUD = "aws"
 DEFAULT_PINECONE_REGION = "us-east-1"
 DEFAULT_DB_PATH = "db/quickbasket.db"
+DEFAULT_LOG_PATH = "logs/copilot.jsonl"
 DEFAULT_FRONTEND_ORIGIN = "http://localhost:3000"
 DEFAULT_MAX_MESSAGES = 20  # G15: per customer, in 10 minutes
 DEFAULT_MIN_SCORE = 0.835  # K7: measured for E5 small, see specs/phase2/04-knowledge-base
@@ -198,7 +199,9 @@ def _load_text_model(name: str) -> Any:
     elif name.lower() not in known:
         raise ConfigError(f"EMBEDDING_MODEL: FastEmbed does not know {name!r}. Fix it in .env.")
     # FastEmbed's own default is a temporary folder, which can be emptied at any time
-    folder = _setting("FASTEMBED_CACHE_PATH") or str(Path.home() / ".cache" / "fastembed")
+    folder = fastembed_cache_path()
+    if is_vercel():
+        os.environ.setdefault("HF_HOME", folder)
     return TextEmbedding(model_name=name, cache_dir=folder)
 
 
@@ -267,9 +270,25 @@ def min_score() -> float:
     return number
 
 
+def is_vercel() -> bool:
+    """Return True when running inside Vercel's runtime or build environment."""
+    return bool(_setting("VERCEL"))
+
+
 def db_path() -> str:
     """Return the path of the SQLite file with the tickets (T1)."""
-    return _setting("DB_PATH") or DEFAULT_DB_PATH
+    return _setting("DB_PATH") or ("/tmp/quickbasket.db" if is_vercel() else DEFAULT_DB_PATH)
+
+
+def log_path() -> str:
+    """Return the JSONL log file path (writable /tmp on Vercel)."""
+    return _setting("LOG_PATH") or ("/tmp/copilot.jsonl" if is_vercel() else DEFAULT_LOG_PATH)
+
+
+def fastembed_cache_path() -> str:
+    """Return the cache folder for FastEmbed models (writable /tmp on Vercel)."""
+    default = "/tmp/fastembed" if is_vercel() else str(Path.home() / ".cache" / "fastembed")
+    return _setting("FASTEMBED_CACHE_PATH") or default
 
 
 def frontend_origin() -> str:
