@@ -6,7 +6,7 @@
 
 ### Tests first (red)
 - [x] 1 (U2, U3, U8): backend tests for unified `/api/staff/*` auth, chat, approve, shared store, CORS, and lazy agent isolation | Files: tests/phase2/test_unified_api.py | Done when: the new tests fail because `/api/staff/*` routes do not exist yet; all existing tests pass
-- [ ] 2 (U1, U4, U5, U6, U7): serving, security, XSS, DOM structure, and `staff_logic.js` Node tests | Files: tests/phase2/test_unified_web.py, tests/phase2/test_unified_web_logic.py, tests/phase2/js/run_staff_logic.js | Done when: the new tests fail because the Staff tab HTML/scripts do not exist yet; all existing tests pass
+- [x] 2 (U1, U4, U5, U6, U7): serving, security, XSS, DOM structure, and `staff_logic.js` Node tests | Files: tests/phase2/test_unified_web.py, tests/phase2/test_unified_web_logic.py, tests/phase2/js/run_staff_logic.js | Done when: the new tests fail because the Staff tab HTML/scripts do not exist yet; all existing tests pass
 
 ### Code (green)
 - [ ] 3 (U2, U3, U8): add `require_staff`, lazy `StaffDesk`, `/api/staff/*` routes, and `X-Staff-Token` CORS header to `copilot/api.py` | Files: copilot/api.py | Done when: `tests/phase2/test_unified_api.py` and all existing Phase 1 + Phase 2 tests pass
