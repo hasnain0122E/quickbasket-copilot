@@ -5,7 +5,7 @@
 > Write tests before code. Tick [x] only when the check passes. Commit after every task. Do one task, then stop.
 
 ### Tests first (red)
-- [ ] 1 (U2, U3, U8): backend tests for unified `/api/staff/*` auth, chat, approve, shared store, CORS, and lazy agent isolation | Files: tests/phase2/test_unified_api.py | Done when: the new tests fail because `/api/staff/*` routes do not exist yet; all existing tests pass
+- [x] 1 (U2, U3, U8): backend tests for unified `/api/staff/*` auth, chat, approve, shared store, CORS, and lazy agent isolation | Files: tests/phase2/test_unified_api.py | Done when: the new tests fail because `/api/staff/*` routes do not exist yet; all existing tests pass
 - [ ] 2 (U1, U4, U5, U6, U7): serving, security, XSS, DOM structure, and `staff_logic.js` Node tests | Files: tests/phase2/test_unified_web.py, tests/phase2/test_unified_web_logic.py, tests/phase2/js/run_staff_logic.js | Done when: the new tests fail because the Staff tab HTML/scripts do not exist yet; all existing tests pass
 
 ### Code (green)
