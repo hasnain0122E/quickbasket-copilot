@@ -370,7 +370,10 @@ def create_app(
         """T10: the customer's own tickets."""
         return {"tickets": the_desk.for_customer(customer)}
 
-    staff_routes = APIRouter(prefix="/api/staff", dependencies=[Depends(require_staff)])
+    # Keep the Phase 2 OpenAPI schema focused on customer routes (T13a); staff routes stay X-Staff-Token gated.
+    staff_routes = APIRouter(
+        prefix="/api/staff", dependencies=[Depends(require_staff)], include_in_schema=False
+    )
 
     @staff_routes.post("/verify")
     def staff_verify() -> dict[str, bool]:

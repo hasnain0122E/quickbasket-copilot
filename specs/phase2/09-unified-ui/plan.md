@@ -35,7 +35,7 @@ No new Python or JS package and no new `.env` setting (`STAFF_TOKEN` already exi
 - `create_app(..., staff_token: str | None = None)`: optional parameter; when `None`, reads `config.staff_token()`.
 - `require_staff(request, x_staff_token)`: constant-time check via `secrets.compare_digest`; returns `401` `{"detail": "A valid staff token is required."}` when empty/missing/wrong.
 - `StaffDesk`: lazy, lock-protected holder for `build_agent(the_model, the_store, InMemorySaver(), log_path=log_path)` + `ChatService(agent, the_store, log_path)`.
-- Routes (all on `staff_router` with `Depends(require_staff)`):
+- Routes (all on `staff_router` with `Depends(require_staff)` and `include_in_schema=False` so `/openapi.json` keeps the exact Phase 2 customer API contract `T13a`):
   - `POST /api/staff/verify` -> `{"ok": True}`
   - `POST /api/staff/chat` -> `TurnResponse` (`409` on `RefundWaiting`)
   - `POST /api/staff/approve` -> `TurnResponse` (`404` on `UnknownChat`, `409` on `NothingWaiting`/`SeveralWaiting`)

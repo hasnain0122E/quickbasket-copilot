@@ -1,7 +1,7 @@
 # Spec: Unified web UI (Staff Copilot + Customer Assistant)
 
 - Feature: 09 Unified web UI
-- Status: Draft
+- Status: Done
 <!-- Draft = being written. Checked = you checked it against the brief. Done = merged. -->
 
 > A spec says WHAT and WHY. This merges the Phase 1 Staff Copilot UI and the Phase 2 Customer Assistant UI into one page and one FastAPI backend so a single deployment can serve both.

@@ -15,4 +15,4 @@
 
 ### Browser check & Finish
 - [x] 6 (U1 to U7): check in a real browser (1280x800 and 360x740, light and dark mode): Customer tab login/chat, switch to Staff tab, wrong token -> 401 message, right token -> chat/refund approval/lists/Lock, record in `spec.md` section 7 | Files: specs/phase2/09-unified-ui/spec.md | Done when: every item is verified and recorded
-- [ ] Last (docs): update README.md and AGENTS.md, run full `uv run pytest`, set `spec.md` status to Done | Files: README.md, AGENTS.md, specs/phase2/09-unified-ui/spec.md | Done when: all tests are green and Phase 1 + Phase 2 stay intact
+- [x] Last (docs): update README.md and AGENTS.md, run full `uv run pytest`, set `spec.md` status to Done | Files: README.md, AGENTS.md, specs/phase2/09-unified-ui/spec.md | Done when: all tests are green and Phase 1 + Phase 2 stay intact
