@@ -92,5 +92,12 @@ Customers and support staff open the same web address, switch between **Customer
 | Should this branch cover the Unified UI only, keeping Vercel deployment setup on a separate branch? | Yes, approved (28 December 2026) |
 | Should the unified UI reuse the existing Phase 2 `web/` Karachi shop UI and merge Phase 1 into it as two tabs? | Yes, approved (28 December 2026) |
 
+**Result in a real browser (28 December 2026).** Checked in headless Chrome at `1280 x 800` (light mode) and `360 x 740` (dark mode) against `copilot.api.create_app` with a scripted `FakeChatModel`:
+- Top mode bar shows `Customer Support` selected by default with login shutter visible and zero horizontal overflow.
+- Customer Support: wrong login shows `"Wrong customer ID or digits."`, valid login (`C-101` / `4567`) greets Ayesha and answers `"How much is delivery fee?"` with source; conversation stays preserved when switching to Staff Copilot and back.
+- Staff Copilot: wrong staff token shows `"The staff token was not accepted."` and stays locked; valid token (`test-staff-token`) unlocks the workspace and shows `"Service running"`.
+- Clicking the refund example fills the box without sending; sending yields a `Rs 6,500` approval card with badge count `1`; two-step `Approve` -> `Confirm approve Rs 6,500` pays `RF-0001`, updates `Refunds` (`Total paid Rs 6,500`) and `Log summary` (`Refunds approved`).
+- `Lock` clears `qb-staff-token` from `sessionStorage` and returns to the token gate; zero console/runtime errors and zero horizontal overflow at `1280x800` and `360x740`.
+
 ## 8. Change log
 - v1 (28 December 2026): initial spec for unified two-tab Customer + Staff web UI and unified `/api/staff/*` backend routes
