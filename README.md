@@ -69,7 +69,7 @@ uv run python -m copilot.config        # check the key and model
 uv run python -m copilot.config rag    # Phase 2: check the embeddings and Pinecone
 uv run python -m copilot.cli rebuild-index   # Phase 2: build the help center index
 uv run python -m copilot.cli staff tickets   # Phase 2: open customer tickets (also: ticket, reply, status, approve, reject)
-uv run uvicorn copilot.api:create_app --factory   # Phase 2: customer backend, then open the customer page at http://localhost:8000/
+uv run uvicorn copilot.api:create_app --factory   # unified page (Customer Support + Staff Copilot tabs) at http://localhost:8000/
 uv run python -m evals.run_phase2      # Phase 2: evals with the real AI (several minutes)
 uv run python -m copilot.phase1.api    # web page at http://127.0.0.1:8001/
 uv run python -m copilot.cli chat      # or the terminal chat
@@ -128,6 +128,7 @@ per feature, and a commit after every finished task.
 | 06 | Tickets | `feature/06-tickets` |
 | 07 | Customer web chat | `feature/07-customer-web-chat` |
 | 08 | Guardrails and evals | `feature/08-guardrails-and-evals` |
+| 09 | Unified web UI (Customer + Staff tabs) | `feature/09-unified-ui` |
 
 ## ⚠️ Honest limits
 - In the staff copilot (Phase 1), chats, waiting refunds, tickets and refunds live in memory, so a restart loses them.

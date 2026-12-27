@@ -22,7 +22,7 @@ The AI only talks and chooses tools; Python code does the real work and checks e
 - Check the embeddings and Pinecone: `uv run python -m copilot.config rag` (the first run downloads the model, about 118 MB)
 - Rebuild the help index: `uv run python -m copilot.cli rebuild-index` (deletes and makes the Pinecone index again; run it after a help page changes)
 - Run the Phase 2 evals with the real AI: `uv run python -m evals.run_phase2` (several minutes; writes `evals/results_phase2.md`; add `e1`, `e2` or `e3` for one part, which writes no file)
-- Run the customer backend: `uv run uvicorn copilot.api:create_app --factory --reload` (customer page: `http://localhost:8000/`, its files are in `web/`; test page: `http://localhost:8000/docs`; run it as one copy, because logins, chats and limits are in memory)
+- Run the customer backend: `uv run uvicorn copilot.api:create_app --factory --reload` (unified page with Customer Support + Staff Copilot tabs: `http://localhost:8000/`, its files are in `web/`; Staff Copilot tab requires `STAFF_TOKEN` in `.env`; test page: `http://localhost:8000/docs`; run it as one copy, because logins, chats and limits are in memory)
 - Staff desk for customer tickets: `uv run python -m copilot.cli staff tickets` (also `ticket T-0001`, `reply T-0001 "text"`, `status T-0001 resolved`, `approve T-0001`, `reject T-0001 "reason"`)
 - Run tests: `uv run pytest`
 - Run the app: `uv run python -m copilot.cli chat` (also `logs`, `logs --last 20`, `triage "message"`)
