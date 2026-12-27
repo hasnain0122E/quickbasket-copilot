@@ -11,7 +11,7 @@
 ### Code (green)
 - [x] 3 (U2, U3, U8): add `require_staff`, lazy `StaffDesk`, `/api/staff/*` routes, and `X-Staff-Token` CORS header to `copilot/api.py` | Files: copilot/api.py | Done when: `tests/phase2/test_unified_api.py` and all existing Phase 1 + Phase 2 tests pass
 - [x] 4 (U4, U6): implement pure staff UI logic | Files: web/staff_logic.js | Done when: `tests/phase2/test_unified_web_logic.py` passes
-- [ ] 5 (U1, U4, U6, U7): add two-tab mode bar + Staff Copilot gate & workspace to the unified page | Files: web/index.html, web/styles.css, web/staff.js | Done when: `tests/phase2/test_unified_web.py` and all existing Phase 1 + Phase 2 tests pass
+- [x] 5 (U1, U4, U6, U7): add two-tab mode bar + Staff Copilot gate & workspace to the unified page | Files: web/index.html, web/styles.css, web/staff.js | Done when: `tests/phase2/test_unified_web.py` and all existing Phase 1 + Phase 2 tests pass
 
 ### Browser check & Finish
 - [ ] 6 (U1 to U7): check in a real browser (1280x800 and 360x740, light and dark mode): Customer tab login/chat, switch to Staff tab, wrong token -> 401 message, right token -> chat/refund approval/lists/Lock, record in `spec.md` section 7 | Files: specs/phase2/09-unified-ui/spec.md | Done when: every item is verified and recorded
