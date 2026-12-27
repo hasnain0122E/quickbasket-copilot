@@ -10,7 +10,7 @@
 
 ### Code (green)
 - [x] 3 (U2, U3, U8): add `require_staff`, lazy `StaffDesk`, `/api/staff/*` routes, and `X-Staff-Token` CORS header to `copilot/api.py` | Files: copilot/api.py | Done when: `tests/phase2/test_unified_api.py` and all existing Phase 1 + Phase 2 tests pass
-- [ ] 4 (U4, U6): implement pure staff UI logic | Files: web/staff_logic.js | Done when: `tests/phase2/test_unified_web_logic.py` passes
+- [x] 4 (U4, U6): implement pure staff UI logic | Files: web/staff_logic.js | Done when: `tests/phase2/test_unified_web_logic.py` passes
 - [ ] 5 (U1, U4, U6, U7): add two-tab mode bar + Staff Copilot gate & workspace to the unified page | Files: web/index.html, web/styles.css, web/staff.js | Done when: `tests/phase2/test_unified_web.py` and all existing Phase 1 + Phase 2 tests pass
 
 ### Browser check & Finish
