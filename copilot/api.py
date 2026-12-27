@@ -10,17 +10,20 @@ import secrets
 import threading
 import time
 from collections import defaultdict, deque
+from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from langchain_core.language_models import BaseChatModel
+from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel, Field
 
 from copilot import config
+from copilot.agent import build_agent
 from copilot.customer_agent import (
     SORRY_REPLY,
     Customers,
@@ -36,6 +39,26 @@ from copilot.customer_agent import (
     ticket_of,
 )
 from copilot.knowledge import HelpSearch
+from copilot.logs import summarize_logs
+from copilot.phase1.api import (
+    ApproveRequest,
+    PendingResponse,
+    TurnResponse,
+    _conflict,
+    _turn,
+    require_staff,
+)
+from copilot.phase1.api import (
+    ChatRequest as StaffChatRequest,
+)
+from copilot.service import (
+    ChatService,
+    NothingWaiting,
+    RefundWaiting,
+    SeveralWaiting,
+    UnknownChat,
+    new_chat_id,
+)
 from copilot.store import Store
 from copilot.tickets import TicketDesk
 
@@ -233,6 +256,27 @@ def _help_search() -> HelpSearch:
     )
 
 
+class StaffDesk:
+    """Lazily builds the Phase 1 staff agent and ChatService on first staff call (U8)."""
+
+    def __init__(self, model: BaseChatModel, store: Store, log_path: str) -> None:
+        self._model = model
+        self._store = store
+        self._log_path = log_path
+        self._service: ChatService | None = None
+        self._lock = threading.Lock()
+
+    def service(self) -> ChatService:
+        """Return the shared ChatService for staff, creating it once when first needed."""
+        with self._lock:
+            if self._service is None:
+                agent = build_agent(
+                    self._model, self._store, InMemorySaver(), log_path=self._log_path
+                )
+                self._service = ChatService(agent, self._store, self._log_path)
+            return self._service
+
+
 def create_app(
     model: BaseChatModel | None = None,
     store: Store | None = None,
@@ -242,33 +286,37 @@ def create_app(
     log_path: str = DEFAULT_LOG_PATH,
     frontend_origin: str | None = None,
     max_messages: int | None = None,
+    staff_token: str | None = None,
 ) -> FastAPI:
     """Make the backend. Whatever is None is made from the settings."""
     people = customers if customers is not None else load_customers()
     the_desk = desk if desk is not None else TicketDesk(config.db_path())
     the_model = model if model is not None else config.get_model()
+    the_store = store if store is not None else Store(db_path=config.db_path())  # X3
     agent = build_customer_agent(
         the_model,
-        store if store is not None else Store(db_path=config.db_path()),  # X3
+        the_store,
         the_desk,
         search if search is not None else _help_search(),
         people,
         log_path=log_path,
     )
     chats = ChatDesk(agent, Handover(the_desk, people, log_path, the_model), log_path)
+    staff_desk = StaffDesk(the_model, the_store, log_path)
 
     app = FastAPI(title="QuickBasket Customer Assistant")
     app.state.sessions = {}  # A2: token -> customer ID
+    app.state.staff_token = staff_token if staff_token is not None else config.staff_token()  # U2
     sent = RecentCount(  # G15
         max_messages if max_messages is not None else config.max_messages(), LIMIT_SECONDS
     )
     wrong_logins = RecentCount(WRONG_LOGINS_MAX, LIMIT_SECONDS)  # G16
     login_lock = threading.Lock()  # G16: check and count are one step
-    app.add_middleware(  # A10: only our website, from a browser
+    app.add_middleware(  # A10, U3-f: only our website, from a browser
         CORSMiddleware,
         allow_origins=[frontend_origin or config.frontend_origin()],
         allow_methods=["GET", "POST"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "X-Staff-Token"],
     )
 
     @app.get("/api/health")
@@ -321,6 +369,61 @@ def create_app(
     def tickets(customer: Customer) -> dict[str, list[dict[str, Any]]]:
         """T10: the customer's own tickets."""
         return {"tickets": the_desk.for_customer(customer)}
+
+    staff_routes = APIRouter(prefix="/api/staff", dependencies=[Depends(require_staff)])
+
+    @staff_routes.post("/verify")
+    def staff_verify() -> dict[str, bool]:
+        """U2: confirm the staff token before unlocking the Staff Copilot tab."""
+        return {"ok": True}
+
+    @staff_routes.post("/chat")
+    def staff_chat(body: StaffChatRequest) -> TurnResponse:
+        """U3: run one Phase 1 staff copilot chat turn."""
+        thread_id = body.thread_id or new_chat_id()
+        try:
+            return _turn(staff_desk.service().send(thread_id, body.message))
+        except RefundWaiting as waiting:
+            raise _conflict(waiting.pending) from None
+
+    @staff_routes.post("/approve")
+    def staff_approve(body: ApproveRequest) -> TurnResponse:
+        """U3: decide the one waiting refund in a Phase 1 staff chat."""
+        decision = (
+            {"type": "approve"}
+            if body.decision == "approve"
+            else {"type": "reject", "message": (body.reason or "").strip()}
+        )
+        try:
+            return _turn(staff_desk.service().decide_one(body.thread_id, decision))
+        except UnknownChat:
+            raise HTTPException(404, detail="Chat not found.") from None
+        except NothingWaiting:
+            raise HTTPException(409, detail="No refund is waiting in this chat.") from None
+        except SeveralWaiting as several:
+            raise _conflict(several.pending) from None
+
+    @staff_routes.get("/pending")
+    def staff_pending() -> list[PendingResponse]:
+        """U3: waiting refunds across Phase 1 staff chats, oldest first."""
+        return [PendingResponse(**asdict(item)) for item in staff_desk.service().all_pending()]
+
+    @staff_routes.get("/tickets")
+    def staff_tickets() -> list[dict[str, Any]]:
+        """U3: Phase 1 tickets stored in the shared Store."""
+        return the_store.list_tickets()
+
+    @staff_routes.get("/refunds")
+    def staff_refunds() -> list[dict[str, Any]]:
+        """U3: paid refunds stored in the shared Store."""
+        return the_store.list_refunds()
+
+    @staff_routes.get("/logs/summary")
+    def staff_logs_summary() -> dict[str, int]:
+        """U3: the 8 summary counts from the log file."""
+        return summarize_logs(log_path)
+
+    app.include_router(staff_routes)
 
     @app.get("/", include_in_schema=False)
     def page() -> FileResponse:
