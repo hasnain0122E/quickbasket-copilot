@@ -283,12 +283,13 @@ def create_app(
     desk: TicketDesk | None = None,
     search: Any = None,
     customers: Customers | None = None,
-    log_path: str = DEFAULT_LOG_PATH,
+    log_path: str | None = None,
     frontend_origin: str | None = None,
     max_messages: int | None = None,
     staff_token: str | None = None,
 ) -> FastAPI:
     """Make the backend. Whatever is None is made from the settings."""
+    log_path = log_path if log_path is not None else config.log_path()
     people = customers if customers is not None else load_customers()
     the_desk = desk if desk is not None else TicketDesk(config.db_path())
     the_model = model if model is not None else config.get_model()
